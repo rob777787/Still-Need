@@ -1,0 +1,43 @@
+# One command: docker compose up
+# Then open http://localhost:3000 and log in as demo@stillneed.local / stillneed-demo
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: stillneed
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d stillneed"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    image: node:22-bookworm
+    working_dir: /app
+    command: sh -c "npm ci --no-audit --no-fund && npx prisma migrate deploy && npx prisma generate && npx tsx prisma/seed.ts --if-empty && npx next dev -H 0.0.0.0 -p 3000"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/stillneed
+      APP_URL: http://localhost:3000
+      APP_SECRET: dev-only-secret-change-me-in-production-0123456789
+      EMAIL_PROVIDER: log
+      STORAGE_DRIVER: local
+      STORAGE_DIR: /app/storage
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - next-cache:/app/.next
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  node_modules:
+  next-cache:

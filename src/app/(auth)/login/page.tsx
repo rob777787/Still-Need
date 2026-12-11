@@ -1,0 +1,22 @@
+import Link from "next/link";
+import { AuthForm } from "@/app/components/AuthForm";
+import { loginAction } from "@/app/actions/auth";
+
+export default function LoginPage() {
+  return (
+    <>
+      <h1>Log in</h1>
+      <AuthForm
+        action={loginAction}
+        submit="Log in"
+        fields={[
+          { name: "email", label: "Email", type: "email", autoComplete: "email" },
+          { name: "password", label: "Password", type: "password", autoComplete: "current-password" },
+        ]}
+      />
+      <p className="muted" style={{ marginTop: 14 }}>
+        <Link href="/forgot-password">Forgot password?</Link> · <Link href="/signup">Create an account</Link>
+      </p>
+    </>
+  );
+}
