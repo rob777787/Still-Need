@@ -9,6 +9,7 @@ import { currentIp } from "@/lib/request";
 import { randomToken, sha256 } from "@/lib/crypto";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
+import { TRIAL_DAYS } from "@/lib/billing";
 
 export type FormState = { error?: string; notice?: string } | undefined;
 
@@ -27,7 +28,12 @@ export async function signupAction(_: FormState, form: FormData): Promise<FormSt
   const exists = await db.preparer.findUnique({ where: { email: parsed.data.email } });
   if (exists) return { error: "An account with that email already exists. Try logging in." };
   const preparer = await db.preparer.create({
-    data: { name: parsed.data.name, email: parsed.data.email, passwordHash: await hashPassword(parsed.data.password) },
+    data: {
+      name: parsed.data.name,
+      email: parsed.data.email,
+      passwordHash: await hashPassword(parsed.data.password),
+      trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 86400_000),
+    },
   });
   await startSession(preparer.id);
   redirect("/dashboard");

@@ -17,7 +17,7 @@ import {
   revokeLinkAction,
   setOverrideAction,
 } from "@/app/actions/clients";
-import { LinkButtons, ReminderNow, EditClient } from "./ClientPanels";
+import { LinkButtons, ReminderNow, EditClient, ConfirmDelete } from "./ClientPanels";
 
 export const dynamic = "force-dynamic";
 
@@ -140,7 +140,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                         {item.files.map((f) => (
                           <li key={f.id}>
                             <a href={`/api/files/${f.id}`} target="_blank" rel="noopener noreferrer">{f.originalName}</a>{" "}
-                            <small>{fmtBytes(f.sizeBytes)} · {fmtDateTime(f.createdAt)}</small>
+                            <small>{fmtBytes(f.sizeBytes)}, {fmtDateTime(f.createdAt)}</small>{" "}
+                            <ConfirmDelete fileId={f.id} name={f.originalName} />
                           </li>
                         ))}
                       </ul>

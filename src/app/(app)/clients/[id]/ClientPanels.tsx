@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { emailLinkAction, markLinkSentAction, sendReminderNowAction, updateClientAction } from "@/app/actions/clients";
+import { deleteFileAction, emailLinkAction, markLinkSentAction, sendReminderNowAction, updateClientAction } from "@/app/actions/clients";
 
 async function copy(text: string): Promise<boolean> {
   try {
@@ -76,6 +76,19 @@ export function EditClient({ client }: { client: C }) {
         <div className="field"><label>Tax year</label><input name="taxYear" type="number" defaultValue={client.taxYear} /></div>
       </div>
       <button className="btn small" disabled={pending}>Save</button>
+    </form>
+  );
+}
+
+export function ConfirmDelete({ fileId, name }: { fileId: string; name: string }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) return <button type="button" className="linkbtn" style={{ fontSize: ".82rem", color: "var(--muted)" }} onClick={() => setAsking(true)}>Delete</button>;
+  return (
+    <form action={deleteFileAction} className="inline-form">
+      <input type="hidden" name="fileId" value={fileId} />
+      <small>Delete {name} for good? </small>
+      <button className="btn danger small">Delete</button>{" "}
+      <button type="button" className="btn ghost small" onClick={() => setAsking(false)}>Keep</button>
     </form>
   );
 }

@@ -14,6 +14,14 @@ model Preparer {
   passwordHash String
   createdAt    DateTime @default(now())
 
+  // Billing. With Stripe off (no STRIPE_SECRET_KEY), every account is active.
+  trialEndsAt        DateTime?
+  stripeCustomerId   String?   @unique
+  subscriptionId     String?
+  subscriptionStatus String?
+  currentPeriodEnd   DateTime?
+  cancelAtPeriodEnd  Boolean   @default(false)
+
   sessions       Session[]
   passwordResets PasswordReset[]
   clients        Client[]
@@ -167,4 +175,11 @@ model RateLimit {
   key         String   @id
   windowStart DateTime
   count       Int
+}
+
+/// Stripe webhook events already handled. Stripe retries; this makes handling idempotent.
+model StripeEvent {
+  id        String   @id
+  type      String
+  createdAt DateTime @default(now())
 }

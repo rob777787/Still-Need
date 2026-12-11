@@ -15,7 +15,10 @@ export default function SignupPage() {
           { name: "password", label: "Password", type: "password", autoComplete: "new-password", hint: "At least 10 characters." },
         ]}
       />
-      <p className="muted" style={{ marginTop: 14 }}>Already have an account? <Link href="/login">Log in</Link></p>
+      <p className="muted" style={{ marginTop: 14, fontSize: ".88rem" }}>
+        By signing up you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy</Link> policy. Your 14-day trial needs no card.
+      </p>
+      <p className="muted">Already have an account? <Link href="/login">Log in</Link></p>
     </>
   );
 }

@@ -1,5 +1,7 @@
 # Still Need
 
+Document collection for independent tax preparers, sold as a subscription (14-day free trial, then a monthly plan through Stripe).
+
 A missing-document chaser for a solo tax preparer. Add a client, pick the documents they still owe,
 send one private link. The client opens it on their phone (no account, no password) and takes a photo
 or uploads a PDF for each item. You see what's in, what's missing, and what's overdue. Reminders go out
@@ -48,6 +50,22 @@ no reminder once the list is complete, a revoked link stops working (page and up
 a second preparer gets 404 on the first one's client, file and zip, password reset works once and logs
 out other sessions, and login is rate limited.
 
+Billing checks (trial, expired trial, signed Stripe webhooks, cancellation), with the app started with Stripe test settings:
+
+```sh
+STRIPE_SECRET_KEY=sk_test_x STRIPE_WEBHOOK_SECRET=whsec_test STRIPE_PRICE_ID=price_x npm run dev
+STRIPE_SECRET_KEY=sk_test_x STRIPE_WEBHOOK_SECRET=whsec_test npm run test:billing
+```
+
+## Billing
+
+Off when `STRIPE_SECRET_KEY` is empty (every account is fully active; that's how local development runs).
+When on: new accounts get a 14-day trial with no card. After it ends, or after a subscription is cancelled,
+the preparer can still log in, open and download everything, but can't add clients, create or email links,
+or send reminders; automatic reminders pause. Existing client links keep accepting uploads so clients are never
+stuck. Subscribing uses Stripe Checkout; card changes, invoices and cancelling use the Stripe customer portal.
+Subscription state arrives by webhook at `/api/stripe/webhook` (signature checked, each event handled once).
+
 ## How it works
 
 | Area | Where |
@@ -94,6 +112,30 @@ after the link went out. Complete: nothing missing. "Received in person" counts 
 - Logs never include file contents or passwords. In production, email bodies (which contain links)
   are not logged. In development, `next dev` prints request paths, which include client tokens;
   `next start` / the production image does not.
+
+## Going live (Render, about an hour)
+
+Any host that runs a Docker image works. These steps use Render because it also gives you Postgres.
+
+1. **Stripe.** Create a product "Still Need" with a monthly recurring price of $29 and copy the price ID.
+   Under Settings > Billing > Customer portal, turn the portal on (allow cancelling and updating cards).
+2. **Cloudflare R2.** Create a bucket (keep public access off). Create an R2 API token with read and write access
+   to that bucket only. Note the account endpoint `https://<account-id>.r2.cloudflarestorage.com`.
+3. **Resend.** Add and verify your sending domain, then create an API key.
+4. **Render.** New Postgres database. Then New Web Service from this GitHub repo, runtime Docker.
+   Set the environment variables from `.env.example` (production section), with `DATABASE_URL` from the
+   Render database, `S3_REGION=auto`, `S3_ENDPOINT` from step 2, `TRUST_PROXY=1`, and `CRON_SECRET` set to a long random value.
+5. **Domain.** Add your domain in Render (HTTPS is automatic) and set `APP_URL` to it.
+6. **Stripe webhook.** Add an endpoint `https://<your domain>/api/stripe/webhook` for the events
+   `checkout.session.completed` and `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`.
+   Put its signing secret in `STRIPE_WEBHOOK_SECRET` and redeploy.
+7. **Try it** with Stripe in test mode first (test keys, card 4242 4242 4242 4242), then switch to live keys.
+
+Reminders run inside the app every 15 minutes. If your host sleeps idle apps, also add a cron job that calls
+`POST /api/cron/reminders` with `Authorization: Bearer $CRON_SECRET` hourly.
+
+Set `LEGAL_NAME` and `SUPPORT_EMAIL` so the Terms and Privacy pages name your business. Have a lawyer review those
+pages before you take payments: they are a solid starting point, not legal advice.
 
 ## Production
 

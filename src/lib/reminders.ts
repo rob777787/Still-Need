@@ -4,17 +4,18 @@ import { sendEmail } from "./email";
 import { linkUrl, tokenOf } from "./links";
 import { itemState } from "./status";
 import { MAX_AUTO_REMINDERS } from "./checklist";
+import { accessFor } from "./billing";
 
 type ClientWithStuff = Prisma.ClientGetPayload<{
   include: {
-    preparer: { select: { id: true; name: true } };
+    preparer: { select: { id: true; name: true; trialEndsAt: true; subscriptionStatus: true; currentPeriodEnd: true; cancelAtPeriodEnd: true } };
     items: { include: { _count: { select: { files: true } } } };
     links: true;
   };
 }>;
 
 const include = {
-  preparer: { select: { id: true, name: true } },
+  preparer: { select: { id: true, name: true, trialEndsAt: true, subscriptionStatus: true, currentPeriodEnd: true, cancelAtPeriodEnd: true } },
   items: { include: { _count: { select: { files: true } } }, orderBy: { position: "asc" as const } },
   links: { where: { revokedAt: null }, orderBy: { createdAt: "desc" as const }, take: 1 },
 };
@@ -51,6 +52,7 @@ export async function sendReminder(clientId: string, kind: "AUTO" | "MANUAL", no
   if (!c) return { sent: false, reason: "No such client" };
   const link = c.links[0];
   if (c.archivedAt) return { sent: false, reason: "Client is archived" };
+  if (!accessFor(c.preparer, now).active) return { sent: false, reason: "Account is not active" };
   if (!link || link.revokedAt) return { sent: false, reason: "No live link" };
   if (!link.sentAt) return { sent: false, reason: "Link has not been sent yet" };
   if (!c.email) return { sent: false, reason: "Client has no email address" };

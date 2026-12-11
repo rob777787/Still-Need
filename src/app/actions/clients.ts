@@ -8,7 +8,9 @@ import { requirePreparer } from "@/lib/auth";
 import { DEFAULT_CHECKLIST } from "@/lib/checklist";
 import { activeLink, issueLink, linkUrl, tokenOf } from "@/lib/links";
 import { sendEmail } from "@/lib/email";
+import { storage } from "@/lib/storage";
 import { sendReminder } from "@/lib/reminders";
+import { accessFor, INACTIVE_MESSAGE } from "@/lib/billing";
 
 export type ActionState = { error?: string; notice?: string } | undefined;
 
@@ -46,6 +48,7 @@ const clientSchema = z
 
 export async function createClientAction(_: ActionState, form: FormData): Promise<ActionState> {
   const p = await requirePreparer();
+  if (!accessFor(p).active) return { error: INACTIVE_MESSAGE };
   const parsed = clientSchema.safeParse({
     firstName: form.get("firstName"),
     lastName: form.get("lastName"),
@@ -137,19 +140,32 @@ export async function clearDoesNotHaveAction(form: FormData) {
   done(item.clientId);
 }
 
+/** Permanently delete one uploaded file (e.g. the client sent the wrong thing). */
+export async function deleteFileAction(form: FormData) {
+  const p = await requirePreparer();
+  const id = form.get("fileId");
+  if (typeof id !== "string") notFound();
+  const f = await db.storedFile.findFirst({ where: { id, preparerId: p.id } });
+  if (!f) notFound();
+  await db.storedFile.delete({ where: { id: f.id } });
+  await storage().remove(f.storageKey);
+  done(f.clientId);
+}
+
 /* ---------- link ---------- */
 
 export async function createLinkAction(form: FormData) {
-  const { client } = await owned(form.get("clientId"));
-  if (client.archivedAt) return;
+  const { p, client } = await owned(form.get("clientId"));
+  if (client.archivedAt || !accessFor(p).active) return;
   await issueLink(client.id);
   done(client.id);
 }
 
 /** Revoke the live link and issue a new one. The old token stops resolving immediately. */
 export async function revokeLinkAction(form: FormData) {
-  const { client } = await owned(form.get("clientId"));
-  if (client.archivedAt) {
+  const { p, client } = await owned(form.get("clientId"));
+  // Revoking always works. A replacement link is issued only for an active account.
+  if (client.archivedAt || !accessFor(p).active) {
     await db.clientLink.updateMany({ where: { clientId: client.id, revokedAt: null }, data: { revokedAt: new Date() } });
   } else {
     await issueLink(client.id);
@@ -167,6 +183,7 @@ export async function markLinkSentAction(clientId: string) {
 
 export async function emailLinkAction(_: ActionState, form: FormData): Promise<ActionState> {
   const { p, client } = await owned(form.get("clientId"));
+  if (!accessFor(p).active) return { error: INACTIVE_MESSAGE };
   const link = await activeLink(client.id);
   if (!link) return { error: "Create a link first." };
   if (!client.email) return { error: "This client has no email address. Use Copy text instead." };
@@ -210,7 +227,8 @@ export async function reminderSettingsAction(form: FormData) {
 }
 
 export async function sendReminderNowAction(_: ActionState, form: FormData): Promise<ActionState> {
-  const { client } = await owned(form.get("clientId"));
+  const { p, client } = await owned(form.get("clientId"));
+  if (!accessFor(p).active) return { error: INACTIVE_MESSAGE };
   const r = await sendReminder(client.id, "MANUAL");
   done(client.id);
   return r.sent ? { notice: "Reminder sent." } : { error: r.reason };

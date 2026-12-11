@@ -55,7 +55,11 @@ export const currentPreparer = cache(async () => {
   if (!token || token.length > 200) return null;
   const session = await db.session.findUnique({
     where: { tokenHash: sha256(token) },
-    include: { preparer: { select: { id: true, email: true, name: true } } },
+    include: {
+      preparer: {
+        select: { id: true, email: true, name: true, trialEndsAt: true, subscriptionStatus: true, currentPeriodEnd: true, cancelAtPeriodEnd: true, stripeCustomerId: true },
+      },
+    },
   });
   if (!session || session.expiresAt < new Date()) return null;
   return session.preparer;
