@@ -27,6 +27,15 @@ Maria's link is printed in the log and shown on her page.
 Email is not sent in development. It's written to the server log and to **Dev inbox** in the top bar,
 which only shows the logged-in preparer's own emails and doesn't exist in production.
 
+After pulling new code, restart the app so it installs new packages and applies database changes:
+
+```sh
+docker compose down
+docker compose up
+```
+
+Your demo data is kept.
+
 Already have Postgres? `cp .env.example .env`, point `DATABASE_URL` at it, then `npm install && npm run local`.
 
 To try the client page on a real phone, set `APP_URL` to your computer's LAN address
