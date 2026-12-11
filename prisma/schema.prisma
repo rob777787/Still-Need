@@ -22,6 +22,19 @@ model Preparer {
   currentPeriodEnd   DateTime?
   cancelAtPeriodEnd  Boolean   @default(false)
 
+  emailVerifiedAt DateTime?
+  /// TOTP secret, encrypted with APP_SECRET. Two-step login is on when totpEnabledAt is set.
+  totpSecretEnc   String?
+  totpEnabledAt   DateTime?
+  /// Delete uploaded files this many months after a client is archived. Null keeps them.
+  retentionMonths Int?
+  notifyUploads   Boolean   @default(true)
+
+  backupCodes     BackupCode[]
+  loginChallenges LoginChallenge[]
+  verifications   EmailVerification[]
+  activity        ActivityEvent[]
+
   sessions       Session[]
   passwordResets PasswordReset[]
   clients        Client[]
@@ -63,6 +76,8 @@ model Client {
   remindersEnabled  Boolean   @default(true)
   reminderGapDays   Int       @default(3)
   archivedAt        DateTime?
+  filesPurgedAt     DateTime?
+  lastNotifiedAt    DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
@@ -70,6 +85,7 @@ model Client {
   links     ClientLink[]
   files     StoredFile[]
   reminders Reminder[]
+  activity  ActivityEvent[]
 
   @@index([preparerId, taxYear])
 }
@@ -182,4 +198,71 @@ model StripeEvent {
   id        String   @id
   type      String
   createdAt DateTime @default(now())
+}
+
+model BackupCode {
+  id         String    @id @default(cuid())
+  preparerId String
+  preparer   Preparer  @relation(fields: [preparerId], references: [id], onDelete: Cascade)
+  codeHash   String
+  usedAt     DateTime?
+
+  @@index([preparerId])
+}
+
+/// Password was right; waiting for the second step. Short-lived, limited attempts.
+model LoginChallenge {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  preparerId String
+  preparer   Preparer @relation(fields: [preparerId], references: [id], onDelete: Cascade)
+  attempts   Int      @default(0)
+  expiresAt  DateTime
+}
+
+model EmailVerification {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique
+  preparerId String
+  preparer   Preparer  @relation(fields: [preparerId], references: [id], onDelete: Cascade)
+  email      String
+  expiresAt  DateTime
+  usedAt     DateTime?
+}
+
+enum ActivityKind {
+  CLIENT_UPLOAD
+  CLIENT_DOES_NOT_HAVE
+  FILE_VIEWED
+  FILES_DOWNLOADED
+  FILE_DELETED
+  FILES_EXPIRED
+  LINK_CREATED
+  LINK_REVOKED
+  LINK_EMAILED
+  REMINDER_SENT
+  CLIENT_ARCHIVED
+  CLIENT_UNARCHIVED
+  LOGIN
+  LOGIN_FAILED
+  PASSWORD_CHANGED
+  TWO_STEP_ON
+  TWO_STEP_OFF
+  EMAIL_CHANGED
+}
+
+/// Who did what, when. No file contents, tokens or passwords are ever recorded.
+model ActivityEvent {
+  id         String       @id @default(cuid())
+  preparerId String
+  preparer   Preparer     @relation(fields: [preparerId], references: [id], onDelete: Cascade)
+  clientId   String?
+  client     Client?      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  kind       ActivityKind
+  actor      String       // "preparer", "client" or "system"
+  detail     String?
+  createdAt  DateTime     @default(now())
+
+  @@index([preparerId, createdAt])
+  @@index([clientId, createdAt])
 }

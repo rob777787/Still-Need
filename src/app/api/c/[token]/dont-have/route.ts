@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { logActivity } from "@/lib/activity";
 import { resolveToken } from "@/lib/links";
 import { rateLimit, limits } from "@/lib/ratelimit";
 import { ipFromHeaders, isPlainHttp } from "@/lib/request";
@@ -26,5 +27,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     data: { clientDoesNotHave: body.undo === true ? null : new Date() },
   });
   if (r.count === 0) return Response.json({ error: "That document isn't on your list." }, { status: 404 });
+  if (body.undo !== true) {
+    const item = await db.item.findUnique({ where: { id: body.itemId }, select: { label: true } });
+    await logActivity({ preparerId: link.client.preparerId, clientId: link.clientId, kind: "CLIENT_DOES_NOT_HAVE", actor: "client", detail: item?.label });
+  }
   return Response.json({ ok: true });
 }

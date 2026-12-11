@@ -1,8 +1,11 @@
 import { requirePreparer } from "@/lib/auth";
 import { accessFor, billingEnabled, planLabel } from "@/lib/billing";
 import { fmtDate } from "@/lib/format";
-import { openBillingPortalAction, startCheckoutAction } from "@/app/actions/settings";
-import { DeleteAccountForm, PasswordForm, ProfileForm } from "./SettingsForms";
+import { beginTwoStepAction, openBillingPortalAction, startCheckoutAction } from "@/app/actions/settings";
+import { db } from "@/lib/db";
+import { ACTIVITY_TEXT } from "@/lib/activity";
+import { fmtDateTime } from "@/lib/format";
+import { DeleteAccountForm, DisableTwoStepForm, PasswordForm, PreferencesForm, ProfileForm } from "./SettingsForms";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Settings" };
@@ -11,6 +14,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const p = await requirePreparer();
   const sp = await searchParams;
   const access = accessFor(p);
+  const security = await db.activityEvent.findMany({
+    where: { preparerId: p.id, clientId: null },
+    orderBy: { createdAt: "desc" },
+    take: 15,
+  });
+  const backupLeft = p.totpEnabledAt ? await db.backupCode.count({ where: { preparerId: p.id, usedAt: null } }) : 0;
   return (
     <div style={{ maxWidth: 680 }}>
       <h1>Settings</h1>
@@ -49,6 +58,36 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <div className="card">
         <h2>Password</h2>
         <PasswordForm />
+      </div>
+      <div className="card" id="two-step">
+        <h2>Two-step login</h2>
+        {p.totpEnabledAt ? (
+          <>
+            <p><span className="pill complete">On</span> since {fmtDateTime(p.totpEnabledAt)}. You have {backupLeft} unused backup code{backupLeft === 1 ? "" : "s"}.</p>
+            <DisableTwoStepForm />
+          </>
+        ) : (
+          <>
+            <p>Ask for a code from your phone as well as your password when you log in. The FTC Safeguards Rule expects this for systems that hold client tax information.</p>
+            <form action={beginTwoStepAction}><button className="btn">Turn on two-step login</button></form>
+          </>
+        )}
+      </div>
+      <div className="card">
+        <h2>Notifications and file retention</h2>
+        <PreferencesForm notifyUploads={p.notifyUploads} retentionMonths={p.retentionMonths} />
+      </div>
+      <div className="card">
+        <h2>Recent account activity</h2>
+        {security.length === 0 ? (
+          <p className="muted">Nothing yet.</p>
+        ) : (
+          <ul className="files">
+            {security.map((e) => (
+              <li key={e.id}>{fmtDateTime(e.createdAt)}: {ACTIVITY_TEXT[e.kind]}{e.detail ? ` (${e.detail})` : ""}</li>
+            ))}
+          </ul>
+        )}
       </div>
       <div className="card">
         <h2>Delete account</h2>

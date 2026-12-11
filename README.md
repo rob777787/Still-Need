@@ -101,6 +101,16 @@ after the link went out. Complete: nothing missing. "Received in person" counts 
 **Copying the link or the text** marks the link as sent, which starts the reminder clock. There is no SMS;
 "Copy text" gives you a message to paste into your own texting app.
 
+## Trust features
+
+- **Two-step login** (authenticator app, 10 one-time backup codes). A password reset link alone never gets past it.
+- **Email verification.** Until confirmed, a preparer can copy links but Still Need won't email clients for them.
+- **Activity log** per client (uploads, "I don't have this", file views, zip downloads, deletions, links, reminders)
+  and per account (sign-ins, failed sign-ins, password, email and two-step changes). No contents, tokens or passwords.
+- **Retention.** Optional automatic deletion of uploaded files 6 to 60 months after a client is archived; runs with the reminder pass.
+- **Upload notifications** to the preparer: at most one per client every 30 minutes, plus one when a list is complete.
+- Changing the account email unverifies it and tells the old address.
+
 ## Security notes
 
 - Client token: 32 random bytes. Looked up by SHA-256 hash. It's also kept encrypted (AES-256-GCM,

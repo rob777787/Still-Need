@@ -9,6 +9,7 @@ import { DEFAULT_CHECKLIST } from "@/lib/checklist";
 import { activeLink, issueLink, linkUrl, tokenOf } from "@/lib/links";
 import { sendEmail } from "@/lib/email";
 import { storage } from "@/lib/storage";
+import { logActivity } from "@/lib/activity";
 import { sendReminder } from "@/lib/reminders";
 import { accessFor, INACTIVE_MESSAGE } from "@/lib/billing";
 
@@ -149,6 +150,7 @@ export async function deleteFileAction(form: FormData) {
   if (!f) notFound();
   await db.storedFile.delete({ where: { id: f.id } });
   await storage().remove(f.storageKey);
+  await logActivity({ preparerId: p.id, clientId: f.clientId, kind: "FILE_DELETED", actor: "preparer", detail: f.originalName });
   done(f.clientId);
 }
 
@@ -158,6 +160,7 @@ export async function createLinkAction(form: FormData) {
   const { p, client } = await owned(form.get("clientId"));
   if (client.archivedAt || !accessFor(p).active) return;
   await issueLink(client.id);
+  await logActivity({ preparerId: p.id, clientId: client.id, kind: "LINK_CREATED", actor: "preparer" });
   done(client.id);
 }
 
@@ -170,6 +173,7 @@ export async function revokeLinkAction(form: FormData) {
   } else {
     await issueLink(client.id);
   }
+  await logActivity({ preparerId: p.id, clientId: client.id, kind: "LINK_REVOKED", actor: "preparer" });
   done(client.id);
 }
 
@@ -184,6 +188,7 @@ export async function markLinkSentAction(clientId: string) {
 export async function emailLinkAction(_: ActionState, form: FormData): Promise<ActionState> {
   const { p, client } = await owned(form.get("clientId"));
   if (!accessFor(p).active) return { error: INACTIVE_MESSAGE };
+  if (!p.emailVerifiedAt) return { error: "Confirm your email address first (check your inbox). Until then, use Copy link or Copy text." };
   const link = await activeLink(client.id);
   if (!link) return { error: "Create a link first." };
   if (!client.email) return { error: "This client has no email address. Use Copy text instead." };
@@ -207,6 +212,7 @@ export async function emailLinkAction(_: ActionState, form: FormData): Promise<A
     return { error: "The email could not be sent. Try again, or use Copy link." };
   }
   if (!link.sentAt) await db.clientLink.update({ where: { id: link.id }, data: { sentAt: new Date() } });
+  await logActivity({ preparerId: p.id, clientId: client.id, kind: "LINK_EMAILED", actor: "preparer", detail: client.email });
   done(client.id);
   return { notice: `Emailed to ${client.email}.` };
 }
@@ -237,8 +243,9 @@ export async function sendReminderNowAction(_: ActionState, form: FormData): Pro
 /* ---------- archive ---------- */
 
 export async function archiveAction(form: FormData) {
-  const { client } = await owned(form.get("clientId"));
+  const { p, client } = await owned(form.get("clientId"));
   const archive = form.get("archive") === "1";
   await db.client.update({ where: { id: client.id }, data: { archivedAt: archive ? new Date() : null } });
+  await logActivity({ preparerId: p.id, clientId: client.id, kind: archive ? "CLIENT_ARCHIVED" : "CLIENT_UNARCHIVED", actor: "preparer" });
   done(client.id);
 }

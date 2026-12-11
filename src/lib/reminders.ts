@@ -5,17 +5,18 @@ import { linkUrl, tokenOf } from "./links";
 import { itemState } from "./status";
 import { MAX_AUTO_REMINDERS } from "./checklist";
 import { accessFor } from "./billing";
+import { logActivity } from "./activity";
 
 type ClientWithStuff = Prisma.ClientGetPayload<{
   include: {
-    preparer: { select: { id: true; name: true; trialEndsAt: true; subscriptionStatus: true; currentPeriodEnd: true; cancelAtPeriodEnd: true } };
+    preparer: { select: { id: true; name: true; trialEndsAt: true; emailVerifiedAt: true; subscriptionStatus: true; currentPeriodEnd: true; cancelAtPeriodEnd: true } };
     items: { include: { _count: { select: { files: true } } } };
     links: true;
   };
 }>;
 
 const include = {
-  preparer: { select: { id: true, name: true, trialEndsAt: true, subscriptionStatus: true, currentPeriodEnd: true, cancelAtPeriodEnd: true } },
+  preparer: { select: { id: true, name: true, trialEndsAt: true, emailVerifiedAt: true, subscriptionStatus: true, currentPeriodEnd: true, cancelAtPeriodEnd: true } },
   items: { include: { _count: { select: { files: true } } }, orderBy: { position: "asc" as const } },
   links: { where: { revokedAt: null }, orderBy: { createdAt: "desc" as const }, take: 1 },
 };
@@ -53,6 +54,7 @@ export async function sendReminder(clientId: string, kind: "AUTO" | "MANUAL", no
   const link = c.links[0];
   if (c.archivedAt) return { sent: false, reason: "Client is archived" };
   if (!accessFor(c.preparer, now).active) return { sent: false, reason: "Account is not active" };
+  if (!c.preparer.emailVerifiedAt) return { sent: false, reason: "Confirm your email address first" };
   if (!link || link.revokedAt) return { sent: false, reason: "No live link" };
   if (!link.sentAt) return { sent: false, reason: "Link has not been sent yet" };
   if (!c.email) return { sent: false, reason: "Client has no email address" };
@@ -83,6 +85,7 @@ export async function sendReminder(clientId: string, kind: "AUTO" | "MANUAL", no
     msg.text = msg.text.replace("{n}", String(sequence));
     await sendEmail(msg);
     await db.reminder.update({ where: { id: claim.id }, data: { status: "SENT", sentAt: new Date() } });
+    await logActivity({ preparerId: c.preparerId, clientId, kind: "REMINDER_SENT", actor: kind === "AUTO" ? "system" : "preparer", detail: `#${sequence} to ${c.email}` });
     return { sent: true };
   } catch (e) {
     // Release the claim so the next run can try again; nothing was delivered.

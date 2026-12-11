@@ -57,7 +57,7 @@ export const currentPreparer = cache(async () => {
     where: { tokenHash: sha256(token) },
     include: {
       preparer: {
-        select: { id: true, email: true, name: true, trialEndsAt: true, subscriptionStatus: true, currentPeriodEnd: true, cancelAtPeriodEnd: true, stripeCustomerId: true },
+        select: { id: true, email: true, name: true, trialEndsAt: true, subscriptionStatus: true, currentPeriodEnd: true, cancelAtPeriodEnd: true, stripeCustomerId: true, emailVerifiedAt: true, totpEnabledAt: true, retentionMonths: true, notifyUploads: true },
       },
     },
   });
@@ -70,4 +70,27 @@ export async function requirePreparer() {
   const p = await currentPreparer();
   if (!p) redirect("/login");
   return p;
+}
+
+export const MFA_COOKIE = env.isProd ? "__Host-sn_mfa" : "sn_mfa";
+
+/** Password was right and two-step login is on: remember that for 10 minutes while we ask for the code. */
+export async function startLoginChallenge(preparerId: string) {
+  const token = randomToken(32);
+  await db.loginChallenge.deleteMany({ where: { preparerId } });
+  await db.loginChallenge.create({ data: { preparerId, tokenHash: sha256(token), expiresAt: new Date(Date.now() + 10 * 60_000) } });
+  (await cookies()).set(MFA_COOKIE, token, { httpOnly: true, secure: env.isProd, sameSite: "lax", path: "/", maxAge: 600 });
+}
+
+export async function currentChallenge() {
+  const token = (await cookies()).get(MFA_COOKIE)?.value;
+  if (!token || token.length > 200) return null;
+  const ch = await db.loginChallenge.findUnique({ where: { tokenHash: sha256(token) } });
+  if (!ch || ch.expiresAt < new Date() || ch.attempts >= 5) return null;
+  return ch;
+}
+
+export async function clearChallenge(id: string) {
+  await db.loginChallenge.deleteMany({ where: { id } });
+  (await cookies()).delete(MFA_COOKIE);
 }

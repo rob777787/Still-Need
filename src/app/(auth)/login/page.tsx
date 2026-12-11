@@ -2,10 +2,12 @@ import Link from "next/link";
 import { AuthForm } from "@/app/components/AuthForm";
 import { loginAction } from "@/app/actions/auth";
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ reset?: string }> }) {
+  const { reset } = await searchParams;
   return (
     <>
       <h1>Log in</h1>
+      {reset && <div className="notice">Password changed. Log in with your new password.</div>}
       <AuthForm
         action={loginAction}
         submit="Log in"

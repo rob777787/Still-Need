@@ -6,6 +6,7 @@ import { linkUrl, smsText, tokenOf } from "@/lib/links";
 import { clientStatus, itemState, STATUS_LABEL } from "@/lib/status";
 import { fmtBytes, fmtDate, fmtDateTime } from "@/lib/format";
 import { MAX_AUTO_REMINDERS } from "@/lib/checklist";
+import { ACTIVITY_TEXT } from "@/lib/activity";
 import {
   addItemAction,
   archiveAction,
@@ -32,6 +33,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       items: { orderBy: { position: "asc" }, include: { files: { orderBy: { createdAt: "asc" } } } },
       links: { where: { revokedAt: null }, orderBy: { createdAt: "desc" }, take: 1 },
       reminders: { orderBy: { sequence: "asc" }, where: { status: "SENT" } },
+      activity: { orderBy: { createdAt: "desc" }, take: 100 },
     },
   });
   if (!c) notFound();
@@ -233,6 +235,30 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           </small>
         </div>
         {link && c.email && missing > 0 && !c.archivedAt && <ReminderNow clientId={c.id} />}
+      </div>
+
+      {/* ---- Activity ---- */}
+      <div className="card">
+        <h2>Activity</h2>
+        {c.filesPurgedAt && <div className="notice">Files were deleted automatically on {fmtDate(c.filesPurgedAt)} under your retention setting.</div>}
+        {c.activity.length === 0 ? (
+          <p className="muted">Nothing yet. Uploads, views, downloads, links and reminders show up here.</p>
+        ) : (
+          <details>
+            <summary>{c.activity.length} event{c.activity.length === 1 ? "" : "s"}, latest {fmtDateTime(c.activity[0].createdAt)}</summary>
+            <table style={{ marginTop: 8 }} data-testid="activity">
+              <tbody>
+                {c.activity.map((e) => (
+                  <tr key={e.id}>
+                    <td style={{ whiteSpace: "nowrap", width: 1 }}><small>{fmtDateTime(e.createdAt)}</small></td>
+                    <td>{ACTIVITY_TEXT[e.kind]}{e.detail ? `: ${e.detail}` : ""}</td>
+                    <td className="hide-sm"><small>{e.actor === "client" ? c.firstName : e.actor === "system" ? "Still Need" : "You"}</small></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        )}
       </div>
 
       {/* ---- Details ---- */}

@@ -1,6 +1,7 @@
 import { safeEqual } from "@/lib/crypto";
 import { env } from "@/lib/env";
 import { runReminderPass } from "@/lib/reminders";
+import { purgeExpiredFiles } from "@/lib/retention";
 
 export const dynamic = "force-dynamic";
 
@@ -13,5 +14,6 @@ export async function POST(req: Request) {
   const auth = req.headers.get("authorization") ?? "";
   if (!secret || !safeEqual(auth, `Bearer ${secret}`)) return new Response("Not found", { status: 404 });
   const result = await runReminderPass();
-  return Response.json(result);
+  const purge = await purgeExpiredFiles();
+  return Response.json({ ...result, expiredFilesDeleted: purge.deleted });
 }

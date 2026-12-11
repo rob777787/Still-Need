@@ -3,7 +3,10 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { dummyVerify, endSession, hashPassword, startSession, verifyPassword } from "@/lib/auth";
+import { clearChallenge, currentChallenge, dummyVerify, endSession, hashPassword, startLoginChallenge, startSession, verifyPassword } from "@/lib/auth";
+import { logActivity } from "@/lib/activity";
+import { sendVerificationEmail } from "@/lib/verify";
+import { checkSecondFactor } from "@/lib/twostep";
 import { rateLimit, limits } from "@/lib/ratelimit";
 import { currentIp } from "@/lib/request";
 import { randomToken, sha256 } from "@/lib/crypto";
@@ -35,6 +38,7 @@ export async function signupAction(_: FormState, form: FormData): Promise<FormSt
       trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 86400_000),
     },
   });
+  await sendVerificationEmail(preparer.id, preparer.email);
   await startSession(preparer.id);
   redirect("/dashboard");
 }
@@ -51,9 +55,39 @@ export async function loginAction(_: FormState, form: FormData): Promise<FormSta
   if (!okIp || !okAcct) return { error: "Too many attempts. Wait 15 minutes and try again." };
   const p = await db.preparer.findUnique({ where: { email: parsed.data.email } });
   const ok = p ? await verifyPassword(p.passwordHash, parsed.data.password) : await dummyVerify(parsed.data.password);
-  if (!p || !ok) return { error: "Email or password is wrong." };
+  if (!p || !ok) {
+    if (p) await logActivity({ preparerId: p.id, kind: "LOGIN_FAILED", actor: "preparer" });
+    return { error: "Email or password is wrong." };
+  }
+  if (p.totpEnabledAt) {
+    await startLoginChallenge(p.id);
+    redirect("/login/two-step");
+  }
   await startSession(p.id);
+  await logActivity({ preparerId: p.id, kind: "LOGIN", actor: "preparer" });
   redirect("/dashboard");
+}
+
+export async function twoStepAction(_: FormState, form: FormData): Promise<FormState> {
+  const ch = await currentChallenge();
+  if (!ch) return { error: "That took too long. Log in again." };
+  await db.loginChallenge.update({ where: { id: ch.id }, data: { attempts: { increment: 1 } } });
+  const ok = await checkSecondFactor(ch.preparerId, String(form.get("code") ?? ""));
+  if (!ok) {
+    await logActivity({ preparerId: ch.preparerId, kind: "LOGIN_FAILED", actor: "preparer", detail: "wrong two-step code" });
+    return { error: ch.attempts + 1 >= 5 ? "Too many wrong codes. Log in again." : "That code didn't work. Try the newest code in your app." };
+  }
+  await clearChallenge(ch.id);
+  await startSession(ch.preparerId);
+  await logActivity({ preparerId: ch.preparerId, kind: "LOGIN", actor: "preparer", detail: ok === "backup" ? "with a backup code" : undefined });
+  redirect("/dashboard");
+}
+
+export async function resendVerificationAction() {
+  const { requirePreparer } = await import("@/lib/auth");
+  const p = await requirePreparer();
+  if (!p.emailVerifiedAt && (await rateLimit("verify-resend", p.id, 5, 3600))) await sendVerificationEmail(p.id, p.email);
+  redirect("/dashboard?verify=sent");
 }
 
 export async function logoutAction() {
@@ -102,6 +136,10 @@ export async function resetAction(_: FormState, form: FormData): Promise<FormSta
     db.preparer.update({ where: { id: row.preparerId }, data: { passwordHash: await hashPassword(parsed.data) } }),
     db.session.deleteMany({ where: { preparerId: row.preparerId } }), // log out everywhere
   ]);
+  await logActivity({ preparerId: row.preparerId, kind: "PASSWORD_CHANGED", actor: "preparer", detail: "by reset link" });
+  const p = await db.preparer.findUniqueOrThrow({ where: { id: row.preparerId } });
+  // A reset link alone must not get past two-step login.
+  if (p.totpEnabledAt) redirect("/login?reset=1");
   await startSession(row.preparerId);
   redirect("/dashboard");
 }

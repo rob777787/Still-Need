@@ -3,6 +3,7 @@ import { PassThrough, Readable } from "node:stream";
 import { currentPreparer } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { storage } from "@/lib/storage";
+import { logActivity } from "@/lib/activity";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -22,6 +23,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   });
   if (!client) return new Response("Not found", { status: 404 });
 
+  await logActivity({ preparerId: p.id, clientId: client.id, kind: "FILES_DOWNLOADED", actor: "preparer" });
   const zip = archiver("zip", { zlib: { level: 6 } });
   const out = new PassThrough();
   zip.pipe(out);

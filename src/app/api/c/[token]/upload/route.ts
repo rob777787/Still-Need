@@ -5,6 +5,8 @@ import { ipFromHeaders, isPlainHttp } from "@/lib/request";
 import { cleanFileName, MAX_UPLOAD_BYTES, sniff } from "@/lib/filetype";
 import { newStorageKey, storage } from "@/lib/storage";
 import { sha256 } from "@/lib/crypto";
+import { logActivity } from "@/lib/activity";
+import { notifyPreparerOfUpload } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -79,6 +81,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     return json(500, { error: "We couldn't save that file. Please try again." });
   }
 
+  await logActivity({ preparerId: link.client.preparerId, clientId: link.clientId, kind: "CLIENT_UPLOAD", actor: "client", detail: `${item.label}: ${saved.originalName}` });
   const files = await db.storedFile.findMany({ where: { itemId: item.id }, orderBy: { createdAt: "asc" }, select: { id: true, originalName: true } });
+  // Don't make the client wait for the preparer's email.
+  void notifyPreparerOfUpload(link.clientId, files.length === 1 && item.override === null).catch(() => {});
   return json(200, { ok: true, itemId: item.id, file: { id: saved.id, name: saved.originalName }, files: files.map((f) => ({ id: f.id, name: f.originalName })) });
 }

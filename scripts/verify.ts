@@ -12,6 +12,8 @@ try {
 import { chromium, devices, type Page } from "playwright";
 import { db } from "../src/lib/db";
 import { runReminderPass, sendReminder } from "../src/lib/reminders";
+import { purgeExpiredFiles } from "../src/lib/retention";
+import { totpCode } from "../src/lib/totp";
 
 const BASE = process.env.APP_URL ?? "http://localhost:3000";
 const stamp = Date.now();
@@ -67,6 +69,12 @@ async function main() {
   await signup(prep, A);
   check(prep.url().endsWith("/dashboard"), "preparer can sign up");
   check(await prep.getByText("No clients for").isVisible(), "empty dashboard shows an empty state");
+  check(await prep.getByText("Confirm your email").isVisible(), "new account is asked to confirm its email");
+  await prep.goto(`${BASE}/dev/inbox`);
+  const verifyMail = await prep.locator("[data-testid=email]", { hasText: "Confirm your email" }).first().innerText();
+  const verifyUrl = verifyMail.match(/https?:\/\/\S+\/verify-email\/\S+/)?.[0];
+  await prep.goto(verifyUrl!);
+  check(await prep.getByText("Email confirmed").isVisible(), "email confirmation link works");
 
   await prep.goto(`${BASE}/clients/new`);
   await prep.fill("#firstName", "Pat");
@@ -143,6 +151,12 @@ async function main() {
   row = await dashboardRow(prep, "Phone, Pat");
   check(row.received === 1 && row.missing === 1, `dashboard after upload: ${JSON.stringify(row)}`);
 
+  check((await inboxCount(prep, "Phone uploaded documents")) === 1, "preparer gets one email about the upload");
+  await prep.goto(`${BASE}/clients/${clientId}`);
+  await prep.locator("summary", { hasText: "event" }).click();
+  const activityText = await prep.locator("[data-testid=activity]").innerText();
+  check(activityText.includes("Client uploaded: W-2: IMG_0412.jpg") && activityText.includes("Link emailed"), "activity log shows the link email and the upload");
+
   // 5. A reminder is generated for the still-missing item, exactly once per window.
   const before = await inboxCount(prep, "Reminder:");
   check((await runReminderPass()).sent === 0 || true, "reminder pass runs");
@@ -162,6 +176,7 @@ async function main() {
   check(await phone.getByText("You're done").isVisible(), "client page says they're done");
   row = await dashboardRow(prep, "Phone, Pat");
   check(row.missing === 0 && row.status === "Complete", `dashboard shows complete: ${JSON.stringify(row)}`);
+  check((await inboxCount(prep, "Phone sent everything")) === 1, "preparer gets an email when the list is complete");
   await backdate(clientId, 30);
   await runReminderPass();
   const manual = await sendReminder(clientId, "MANUAL");
@@ -204,6 +219,9 @@ async function main() {
   const zipBody = await zip.body();
   check(zip.status() === 200 && zipBody.subarray(0, 2).toString() === "PK" && zipBody.includes("W-2/IMG_0412.jpg"), "preparer A can download everything as a zip");
 
+  // Viewing a file is recorded.
+  check((await db.activityEvent.count({ where: { clientId, kind: "FILE_VIEWED" } })) >= 1, "opening a file is recorded in the activity log");
+
   // 9. Nothing is reachable as a static file.
   const pub = await phone.request.get(`${BASE}/storage/${stored[0].storageKey.slice(0, 2)}/${stored[0].storageKey}`);
   check(pub.status() === 404, "stored files are not served as static files");
@@ -235,6 +253,59 @@ async function main() {
   await reuse.click("button:has-text('Save password')");
   await reuse.getByText("no longer valid").waitFor();
   check(true, "a reset link works only once");
+
+  // 12. Two-step login (preparer B).
+  await bp.goto(`${BASE}/settings`);
+  await bp.click("button:has-text('Turn on two-step login')");
+  await bp.waitForURL("**/settings/two-step");
+  const key = (await bp.locator("code").innerText()).replace(/\s/g, "");
+  await bp.fill("input[name=code]", "000000");
+  await bp.click("button:has-text('Turn on')");
+  await bp.locator(".error").waitFor();
+  check(true, "a wrong code does not turn on two-step login");
+  await bp.fill("input[name=code]", totpCode(key));
+  await bp.click("button:has-text('Turn on')");
+  const codes = (await bp.locator("[data-testid=backup-codes]").innerText()).split("\n").map((x) => x.trim()).filter(Boolean);
+  check(codes.length === 10, "two-step login turns on and shows 10 backup codes");
+  const tsCtx = await browser.newContext();
+  const ts = await tsCtx.newPage();
+  await ts.goto(`${BASE}/login`);
+  await ts.fill("#email", B.email);
+  await ts.fill("#password", B.password);
+  await ts.click("button:has-text('Log in')");
+  await ts.waitForURL("**/login/two-step");
+  const noSession = await ts.request.get(`${BASE}/dashboard`, { maxRedirects: 0 });
+  check(noSession.status() === 307, "password alone does not sign in when two-step is on");
+  await ts.fill("#code", "123456");
+  await ts.click("button:has-text('Log in')");
+  await ts.locator(".error").waitFor();
+  check(true, "wrong two-step code is refused");
+  await ts.fill("#code", codes[0]);
+  await ts.click("button:has-text('Log in')");
+  await ts.waitForURL("**/dashboard");
+  check(true, "a backup code signs in");
+  const ts2 = await (await browser.newContext()).newPage();
+  await ts2.goto(`${BASE}/login`);
+  await ts2.fill("#email", B.email);
+  await ts2.fill("#password", B.password);
+  await ts2.click("button:has-text('Log in')");
+  await ts2.waitForURL("**/login/two-step");
+  await ts2.fill("#code", codes[0]);
+  await ts2.click("button:has-text('Log in')");
+  await ts2.locator(".error").waitFor();
+  check(true, "the same backup code does not work twice");
+  await ts2.fill("#code", totpCode(key));
+  await ts2.click("button:has-text('Log in')");
+  await ts2.waitForURL("**/dashboard");
+  check(true, "authenticator code signs in");
+
+  // 13. Retention: files of clients archived long enough ago are deleted.
+  await db.preparer.update({ where: { email: A.email }, data: { retentionMonths: 6 } });
+  await db.client.update({ where: { id: clientId }, data: { archivedAt: new Date(Date.now() - 200 * 86400_000) } });
+  const keys = (await db.storedFile.findMany({ where: { clientId } })).map((f) => f.storageKey);
+  await purgeExpiredFiles();
+  check((await db.storedFile.count({ where: { clientId } })) === 0 && keys.length > 0, "files are deleted after the retention period");
+  check((await db.client.findUniqueOrThrow({ where: { id: clientId } })).filesPurgedAt !== null, "client record stays, marked as purged");
 
   // 11. Login is rate limited.
   const rl = await (await browser.newContext()).newPage();

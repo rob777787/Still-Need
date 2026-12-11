@@ -59,7 +59,7 @@ async function main() {
   const year = defaultTaxYear();
 
   const p = await db.preparer.create({
-    data: { email: DEMO_EMAIL, name: "Dana Reyes, EA", passwordHash: await hash(DEMO_PASSWORD), trialEndsAt: new Date(Date.now() + 14 * 86400_000) },
+    data: { email: DEMO_EMAIL, name: "Dana Reyes, EA", passwordHash: await hash(DEMO_PASSWORD), trialEndsAt: new Date(Date.now() + 14 * 86400_000), emailVerifiedAt: new Date() },
   });
 
   // Client 1: live link, W-2 received, two items still missing.

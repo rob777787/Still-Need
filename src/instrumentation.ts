@@ -11,10 +11,13 @@ export async function register() {
   g.__snReminderLoop = true;
   const minutes = Math.max(1, Number(process.env.REMINDER_INTERVAL_MINUTES ?? 15));
   const { runReminderPass } = await import("./lib/reminders");
+  const { purgeExpiredFiles } = await import("./lib/retention");
   const tick = async () => {
     try {
       const r = await runReminderPass();
       if (r.sent > 0) console.log(`reminders: sent ${r.sent} of ${r.checked} checked`);
+      const purge = await purgeExpiredFiles();
+      if (purge.deleted > 0) console.log(`retention: deleted ${purge.deleted} expired files`);
     } catch (e) {
       console.error("reminder pass failed", (e as Error).message);
     }
