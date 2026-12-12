@@ -1,8 +1,18 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Stamp } from "@/app/components/Logo";
 
-export type CItem = { id: string; label: string; inPerson: boolean; dontHave: boolean; files: { id: string; name: string }[] };
+export type CItem = { id: string; label: string; inPerson: boolean; dontHave: boolean; files: { id: string; name: string }[]; receivedAt: string | null; fresh?: boolean };
+
+const stampDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }).toUpperCase() : undefined);
+
+const CameraIcon = () => (
+  <svg width="22" height="20" viewBox="0 0 22 20" aria-hidden><path d="M2 6.5A2 2 0 0 1 4 4.5h3l1.6-2.5h4.8L15 4.5h3a2 2 0 0 1 2 2V16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><circle cx="11" cy="11" r="3.6" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
+);
+const FileIcon = () => (
+  <svg width="18" height="20" viewBox="0 0 18 20" aria-hidden><path d="M3 1.5h8l4.5 4.5v12a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="M11 1.5V6h4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>
+);
 
 type UploadState = { phase: "idle" } | { phase: "uploading"; pct: number } | { phase: "done"; name: string } | { phase: "error"; message: string };
 
@@ -48,7 +58,7 @@ function Item({ token, item, onChange }: { token: string; item: CItem; onChange:
     const r = await upload(token, item.id, file, (pct) => setSt({ phase: "uploading", pct }));
     if (r.ok) {
       // Only now, after the server confirmed the file is stored, does the item show as received.
-      onChange({ ...item, files: r.files, dontHave: false });
+      onChange({ ...item, files: r.files, dontHave: false, receivedAt: new Date().toISOString(), fresh: true });
       setSt({ phase: "done", name: r.files.at(-1)?.name ?? file.name });
     } else {
       setSt({ phase: "error", message: r.message });
@@ -67,10 +77,10 @@ function Item({ token, item, onChange }: { token: string; item: CItem; onChange:
 
   return (
     <section className={`citem${received ? " done" : ""}`} data-testid="citem" data-label={item.label} data-received={received ? "1" : "0"}>
-      <h2>
-        {received ? <span className="check" aria-hidden>✓</span> : <span className="dot" aria-hidden />}
-        <span>{item.label}</span>
-      </h2>
+      <div className="citem-head">
+        <h2>{item.label}</h2>
+        {item.inPerson ? <Stamp label="Handed in" /> : received ? <StampFresh fresh={!!item.fresh} date={stampDay(item.receivedAt)} /> : null}
+      </div>
       {item.inPerson && <ul className="cfiles"><li>Handed in person</li></ul>}
       {item.files.length > 0 && (
         <ul className="cfiles">{item.files.map((f) => <li key={f.id}>{f.name}</li>)}</ul>
@@ -86,7 +96,7 @@ function Item({ token, item, onChange }: { token: string; item: CItem; onChange:
         </div>
       )}
       {st.phase === "error" && <div className="cmsg err" role="alert">{st.message}{!received && " This one is still missing."}</div>}
-      {st.phase === "done" && <div className="cmsg info" role="status">Got it. {st.name} is saved.</div>}
+      {st.phase === "done" && <div className="cmsg info" role="status">Got it. {st.name} is saved and on its way to your preparer.</div>}
 
       {!item.inPerson && (
         <>
@@ -94,10 +104,10 @@ function Item({ token, item, onChange }: { token: string; item: CItem; onChange:
           <input ref={pick} type="file" accept={ACCEPT} hidden onChange={onFile} data-testid="file-input" />
           <div className="cactions">
             <button type="button" className="cbtn" disabled={busy} aria-disabled={busy} onClick={() => cam.current?.click()}>
-              {received ? "Add a photo" : "Take photo"}
+              <CameraIcon />{received ? "Add a photo" : "Take photo"}
             </button>
             <button type="button" className="cbtn alt" disabled={busy} aria-disabled={busy} onClick={() => pick.current?.click()}>
-              {received ? "Add a file" : "Upload file"}
+              <FileIcon />{received ? "Add a file" : "Upload file"}
             </button>
           </div>
           {!received && !item.dontHave && !busy && (
@@ -106,6 +116,14 @@ function Item({ token, item, onChange }: { token: string; item: CItem; onChange:
         </>
       )}
     </section>
+  );
+}
+
+function StampFresh({ fresh, date }: { fresh: boolean; date?: string }) {
+  return (
+    <span className={fresh ? "thud-host" : undefined}>
+      <Stamp date={date} />
+    </span>
   );
 }
 
@@ -118,9 +136,9 @@ export function ClientChecklist({ token, initial, preparerName }: { token: strin
     return (
       <>
         <div className="alldone" role="status" data-testid="all-done">
-          <div className="big">✓</div>
-          <h2 style={{ fontSize: "1.5rem", marginTop: 8 }}>You&apos;re done</h2>
-          <p style={{ margin: 0 }}>{preparerName} has everything on the list. You can close this page. No more reminders.</p>
+          <span className="thud-host"><Stamp big label="All received" /></span>
+          <h2>You&apos;re done</h2>
+          <p style={{ margin: 0 }}>{preparerName} has everything on the list. You can close this page, and the reminders stop now. Thank you!</p>
         </div>
         {items.map((i) => <Item key={i.id} token={token} item={i} onChange={update} />)}
       </>
@@ -128,9 +146,13 @@ export function ClientChecklist({ token, initial, preparerName }: { token: strin
   }
   return (
     <>
-      <p style={{ fontWeight: 700 }} data-testid="remaining">
-        {missing.length} of {items.length} still needed
-      </p>
+      <div className="cprog">
+        <div className="cprog-top">
+          <span data-testid="remaining">{missing.length} of {items.length} still needed</span>
+          <small>{items.length - missing.length} done</small>
+        </div>
+        <div className="meter-bar"><i style={{ width: `${items.length ? ((items.length - missing.length) / items.length) * 100 : 0}%`, transition: "width .4s" }} /></div>
+      </div>
       {items.map((i) => <Item key={i.id} token={token} item={i} onChange={update} />)}
     </>
   );

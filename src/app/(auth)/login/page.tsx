@@ -6,7 +6,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { reset } = await searchParams;
   return (
     <>
-      <h1>Log in</h1>
+      <h1>Welcome back</h1>
       {reset && <div className="notice">Password changed. Log in with your new password.</div>}
       <AuthForm
         action={loginAction}
@@ -17,8 +17,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         ]}
       />
       <p className="muted" style={{ marginTop: 14 }}>
-        <Link href="/forgot-password">Forgot password?</Link> · <Link href="/signup">Create an account</Link>
+        <Link href="/forgot-password">Forgot your password?</Link>
       </p>
+      <p className="muted">New to Still Need? <Link href="/signup">Start a free trial</Link></p>
     </>
   );
 }

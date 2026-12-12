@@ -5,7 +5,7 @@ import { signupAction } from "@/app/actions/auth";
 export default function SignupPage() {
   return (
     <>
-      <h1>Create your account</h1>
+      <h1>Start your free trial</h1>
       <AuthForm
         action={signupAction}
         submit="Sign up"

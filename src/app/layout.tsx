@@ -4,18 +4,24 @@ import "./globals.css";
 
 // Public Sans (SIL Open Font License), self-hosted so builds and pages never call Google.
 const sans = localFont({ src: "./fonts/PublicSans-Variable.woff2", weight: "100 900", variable: "--font-sans", display: "swap" });
+// Archivo (SIL Open Font License) for headings; its width axis gives the condensed, printed-form feel.
+const display = localFont({
+  src: [{ path: "./fonts/Archivo-Variable.woff2", weight: "100 900", style: "normal" }],
+  variable: "--font-display",
+  display: "swap",
+  declarations: [{ prop: "font-stretch", value: "62% 125%" }],
+});
 
 export const metadata: Metadata = {
-  title: { default: "Still Need: collect the tax documents your clients still owe", template: "%s · Still Need" },
-  description: "Collect the tax documents your clients still owe you.",
-  
+  title: { default: "Still Need: stop chasing clients for tax documents", template: "%s | Still Need" },
+  description: "Send each client one link. They photograph the W-2s, 1099s and IDs they still owe you, and Still Need reminds them until it's all in.",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f3f5f8" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#1d2b53" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={sans.variable}>
+    <html lang="en" className={`${sans.variable} ${display.variable}`}>
       <body>{children}</body>
     </html>
   );

@@ -110,7 +110,7 @@ async function main() {
   const phone = await phoneCtx.newPage();
   await phone.goto(url);
   check(await phone.getByText("Hi Pat").isVisible(), "client page greets the client by first name");
-  check(await phone.getByText("Test Preparer A").isVisible(), "client page shows the preparer's name");
+  check(await phone.getByText("Test Preparer A").first().isVisible(), "client page shows the preparer's name");
   check((await phone.locator("[data-testid=citem]").count()) === 2, "client sees only their 2 items");
 
   const jpegB64 = await phone.evaluate(async () => {
