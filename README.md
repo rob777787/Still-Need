@@ -59,6 +59,12 @@ no reminder once the list is complete, a revoked link stops working (page and up
 a second preparer gets 404 on the first one's client, file and zip, password reset works once and logs
 out other sessions, and login is rate limited.
 
+Bulk checks (spreadsheet import, emailing everyone their link, copying clients into a new tax year):
+
+```sh
+npm run test:bulk
+```
+
 Billing checks (trial, expired trial, signed Stripe webhooks, cancellation), with the app started with Stripe test settings:
 
 ```sh

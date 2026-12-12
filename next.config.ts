@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   serverExternalPackages: ["@node-rs/argon2", "archiver"],
   // Uploads are up to 15 MB; the default 10 MB buffer would cut them off.
-  experimental: { proxyClientMaxBodySize: "16mb" },
+  experimental: { proxyClientMaxBodySize: "16mb", serverActions: { bodySizeLimit: "2mb" } },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

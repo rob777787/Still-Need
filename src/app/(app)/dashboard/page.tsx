@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { defaultTaxYear, nextDeadline, OVERDUE_AFTER_DAYS } from "@/lib/checklist";
 import { clientStatus, itemState, STATUS_LABEL, type ClientStatus } from "@/lib/status";
 import { fmtDate } from "@/lib/format";
+import { unsentClients } from "@/lib/bulk";
+import { SendAllLinks, Rollover } from "./BulkTools";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Clients" };
@@ -48,6 +50,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const notSent = rows.filter((r) => r.status === "not_sent").length;
   const done = rows.filter((r) => r.status === "complete").length;
   const deadline = nextDeadline();
+  const unsent = showArchived ? [] : await unsentClients(p.id, year);
+  const thisYear = defaultTaxYear();
   const firstName = p.name.split(/[\s,]/)[0];
 
   let summary: React.ReactNode;
@@ -89,8 +93,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Link className="btn ghost small" href={showArchived ? `/dashboard?year=${year}` : `/dashboard?year=${year}&archived=1`}>
           {showArchived ? "Back to active clients" : "Archived clients"}
         </Link>
+        {!showArchived && <Link className="btn secondary" href="/clients/import">Import</Link>}
         {!showArchived && <Link className="btn" href="/clients/new">Add client</Link>}
       </form>
+
+      {!showArchived && <SendAllLinks taxYear={year} count={unsent.length} names={unsent.slice(0, 3).map((c) => `${c.firstName} ${c.lastName}`)} />}
+      {!showArchived && year < thisYear && rows.length > 0 && <Rollover from={year} to={thisYear} count={rows.length} />}
 
       {rows.length === 0 ? (
         <div className="card empty">
@@ -100,7 +108,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <>
               <h2>No clients for {year} yet</h2>
               <p style={{ maxWidth: 440, margin: "0 auto 18px" }}>Add a client, tick the documents they still owe you, and send them one link. You&apos;ll see each document get stamped as it comes in.</p>
-              <Link className="btn" href="/clients/new">Add your first client</Link>
+              <div className="row" style={{ justifyContent: "center" }}>
+                <Link className="btn" href="/clients/new">Add your first client</Link>
+                <Link className="btn secondary" href="/clients/import">Import a spreadsheet</Link>
+              </div>
             </>
           )}
         </div>

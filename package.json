@@ -13,7 +13,8 @@
     "reminders": "tsx scripts/run-reminders.ts",
     "local": "node scripts/local.mjs",
     "test:e2e": "tsx scripts/verify.ts",
-    "test:billing": "tsx scripts/verify-billing.ts"
+    "test:billing": "tsx scripts/verify-billing.ts",
+    "test:bulk": "tsx scripts/verify-bulk.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
