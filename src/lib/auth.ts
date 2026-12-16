@@ -50,6 +50,12 @@ export async function endSession() {
   jar.delete(SESSION_COOKIE);
 }
 
+/** Sign out every session of this preparer except the one making the request. */
+export async function endOtherSessions(preparerId: string) {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  await db.session.deleteMany({ where: { preparerId, ...(token ? { NOT: { tokenHash: sha256(token) } } : {}) } });
+}
+
 export const currentPreparer = cache(async () => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token || token.length > 200) return null;

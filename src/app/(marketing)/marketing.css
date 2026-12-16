@@ -147,3 +147,21 @@
 .mk-doc h2 { font-size: 1.3rem; margin-top: 2.2rem; }
 .mk-doc p, .mk-doc li { color: #2d3a55; }
 .mk-doc .mk-draft { border-left: 4px solid var(--flag); background: var(--flag-bg); padding: 12px 16px; margin: 20px 0; font-size: .95rem; }
+
+/* security page */
+.mk-sec-doc { max-width: 860px; }
+.mk-lead { font-size: 1.15rem; color: var(--ink-2); }
+.sec-summary { background: var(--desk); border-left: 5px solid var(--stamp); border-radius: 6px; padding: 20px 24px 8px; margin: 28px 0 12px; }
+.sec-summary h2 { margin-top: 0 !important; }
+.sec-table { overflow-x: auto; border: 1px solid var(--rule); border-radius: 6px; margin: 14px 0; }
+.sec-table table { font-size: .9rem; }
+.sec-table td { vertical-align: top; }
+.mk-doc ul { padding-left: 20px; }
+.mk-doc li { margin: 6px 0; }
+@media print {
+  .mk-top, .mk-foot, .no-print { display: none !important; }
+  .mk-doc { padding: 0; max-width: none; }
+  .mk { font-size: 11pt; }
+  .sec-summary { break-inside: avoid; }
+  a { color: inherit; }
+}

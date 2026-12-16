@@ -83,6 +83,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         )}
       </div>
 
+      {!p.totpEnabledAt && (
+        <div className="notice" style={{ background: "var(--amber-bg)", color: "#6f4300", borderColor: "var(--amber)" }}>
+          <b>Turn on two-step login.</b> The FTC Safeguards Rule requires it for anyone who can see client tax information.{" "}
+          <Link href="/settings#two-step" style={{ color: "inherit", fontWeight: 700 }}>Turn it on in Settings</Link>
+        </div>
+      )}
+
       <form className="dash-tools" method="get">
         <select name="year" defaultValue={year} aria-label="Tax year">
           {yearOptions.map((y) => <option key={y} value={y}>Tax year {y}</option>)}

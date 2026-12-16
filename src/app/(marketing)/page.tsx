@@ -131,7 +131,10 @@ export default function Home() {
             <div><h3>Your clients only</h3><p>Every request is checked against your account on the server, so nobody else can see your list, even by guessing.</p></div>
             <div><h3>Two-step login</h3><p>Turn on a code from your phone, which the FTC Safeguards Rule expects for systems holding client tax data.</p></div>
           </div>
-          <p className="mk-note">Still Need collects documents and nothing else. It doesn&apos;t prepare or file returns, and it never reads your clients&apos; files.</p>
+          <p className="mk-note">
+            Still Need collects documents and nothing else. It doesn&apos;t prepare or file returns, and it never reads your clients&apos; files.{" "}
+            <Link href="/security"><b>Read the full security details</b></Link>, written so you can print them for your Safeguards Rule records.
+          </p>
         </div>
       </section>
 

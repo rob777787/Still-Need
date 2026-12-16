@@ -10,7 +10,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
           <Logo />
           <nav className="mk-nav">
             <Link href="/#how">How it works</Link>
-            <Link href="/#security">Security</Link>
+            <Link href="/security">Security</Link>
             <Link href="/#pricing">Pricing</Link>
             <Link href="/login">Log in</Link>
             <Link href="/signup" className="mk-btn mk-btn-sm">Start free trial</Link>
@@ -25,6 +25,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
             <p>Document collection for independent tax preparers.</p>
           </div>
           <nav>
+            <Link href="/security">Security</Link>
             <Link href="/terms">Terms</Link>
             <Link href="/privacy">Privacy</Link>
             {process.env.SUPPORT_EMAIL && <a href={`mailto:${process.env.SUPPORT_EMAIL}`}>Contact</a>}

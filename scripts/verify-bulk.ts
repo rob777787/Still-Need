@@ -113,6 +113,28 @@ async function main() {
   await other.waitForURL("**/dashboard");
   check(!(await other.locator("body").innerText()).includes("Ruiz"), "imported clients stay private to their preparer");
 
+  // Changing the password signs out the preparer's other devices but keeps this one signed in.
+  const second = await (await browser.newContext()).newPage();
+  await second.goto(`${BASE}/login`);
+  await second.fill("#email", email);
+  await second.fill("#password", "a-long-enough-password");
+  await second.click("button:has-text('Log in')");
+  await second.waitForURL("**/dashboard");
+  await page.goto(`${BASE}/settings`);
+  await page.fill("#cur", "a-long-enough-password");
+  await page.fill("#new", "a-brand-new-long-password");
+  await page.click("button:has-text('Change password')");
+  await page.getByText("Any other devices were signed out").waitFor();
+  await second.goto(`${BASE}/dashboard`);
+  check(second.url().includes("/login"), "changing the password signs out other devices");
+  await page.goto(`${BASE}/dashboard`);
+  check(page.url().endsWith("/dashboard"), "the device that changed the password stays signed in");
+
+  // The security page is public and printable.
+  const sec = await (await browser.newContext()).newPage();
+  await sec.goto(`${BASE}/security`);
+  check(await sec.getByRole("heading", { name: "Security and data handling" }).isVisible(), "security page is public");
+
   await browser.close();
   console.log(failures ? `\n${failures} check(s) failed.` : "\nAll bulk checks passed.");
   process.exit(failures ? 1 : 0);

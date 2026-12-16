@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { endSession, hashPassword, requirePreparer, verifyPassword } from "@/lib/auth";
+import { endOtherSessions, endSession, hashPassword, requirePreparer, verifyPassword } from "@/lib/auth";
 import { billingEnabled, stripe } from "@/lib/billing";
 import { env } from "@/lib/env";
 import { storage } from "@/lib/storage";
@@ -56,8 +56,9 @@ export async function changePasswordAction(_: SettingsState, form: FormData): Pr
   if (!next.success) return { error: next.error.issues[0].message };
   if (!(await checkPassword(p.id, form.get("currentPassword")))) return { error: "Your current password is wrong." };
   await db.preparer.update({ where: { id: p.id }, data: { passwordHash: await hashPassword(next.data) } });
+  await endOtherSessions(p.id);
   await logActivity({ preparerId: p.id, kind: "PASSWORD_CHANGED", actor: "preparer" });
-  return { notice: "Password changed." };
+  return { notice: "Password changed. Any other devices were signed out." };
 }
 
 export async function startCheckoutAction() {

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { LEGAL } from "../legal";
 import { planLabel, TRIAL_DAYS } from "@/lib/billing";
 
@@ -29,6 +30,14 @@ export default function Terms() {
         and professional obligations about taxpayer information. Don&apos;t share a client&apos;s link with anyone other than that client.
       </p>
 
+      <h2>How we protect your data</h2>
+      <p>
+        We act as your service provider for your clients&apos; information. We will use it only to provide Still Need to you, keep it
+        confidential, protect it with the safeguards described on our <Link href="/security">Security and data handling</Link> page,
+        require the same of the providers we rely on, and tell you within 72 hours of confirming any unauthorized access to it. We will
+        not sell it or use it for any other purpose.
+      </p>
+
       <h2>Acceptable use</h2>
       <p>
         Don&apos;t use Still Need to collect documents without the person&apos;s knowledge, to store anything unlawful, to send
@@ -47,7 +56,8 @@ export default function Terms() {
       <h2>Ending your account</h2>
       <p>
         You can delete your account at any time from Settings, which deletes your data. We may suspend or close accounts that break
-        these terms. Unless the breach is serious, we will tell you first and give you time to download your files.
+        these terms. Unless the breach is serious, we will tell you first and give you at least 30 days to download your files. If we
+        ever shut Still Need down, we will give you at least 60 days&apos; notice to download everything.
       </p>
 
       <h2>Availability</h2>
