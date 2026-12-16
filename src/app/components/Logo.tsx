@@ -19,7 +19,7 @@ export function Logo({ href = "/", light = false }: { href?: string; light?: boo
   );
 }
 
-/** The rubber stamp a document gets when it comes in. */
+/** The rubber stamp an item gets when it comes in. */
 export function Stamp({ date, label = "Received", big = false }: { date?: string; label?: string; big?: boolean }) {
   return (
     <span className={`stamp${big ? " big" : ""}`} aria-label={date ? `${label} ${date}` : label}>

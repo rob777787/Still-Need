@@ -13,8 +13,9 @@ export default function Terms() {
 
       <h2>The service</h2>
       <p>
-        Still Need lets tax professionals request documents from their clients through private links and receive uploaded files.
-        It does not prepare, review or file tax returns, give tax advice, or check that documents are correct or complete.
+        Still Need lets web designers and other professionals request files and written content from their clients through private
+        links, and receive what the clients upload or type. It doesn&apos;t check that what clients send is correct, complete, or
+        theirs to give.
       </p>
 
       <h2>Your account</h2>
@@ -23,11 +24,12 @@ export default function Terms() {
         away if you think someone else has accessed it.
       </p>
 
-      <h2>Your clients and their documents</h2>
+      <h2>Your clients and what they send</h2>
       <p>
-        You own your data and your clients&apos; documents. You give us permission to store and process them only to provide the
-        service. You confirm you have the right to collect these documents from your clients and that you will meet your own legal
-        and professional obligations about taxpayer information. Don&apos;t share a client&apos;s link with anyone other than that client.
+        You own your data, and you and your clients own what they send. You give us permission to store and process it only to
+        provide the service. You confirm you have the right to collect it from your clients and that you will meet your own legal
+        obligations to them. Don&apos;t share a client&apos;s link with anyone other than that client, and don&apos;t use Still Need to
+        collect passwords, payment card numbers or government ID numbers.
       </p>
 
       <h2>How we protect your data</h2>
@@ -40,7 +42,7 @@ export default function Terms() {
 
       <h2>Acceptable use</h2>
       <p>
-        Don&apos;t use Still Need to collect documents without the person&apos;s knowledge, to store anything unlawful, to send
+        Don&apos;t use Still Need to collect files or information without the person&apos;s knowledge, to store anything unlawful, to send
         unwanted email, or to probe, overload or break the service.
       </p>
 
@@ -63,7 +65,7 @@ export default function Terms() {
       <h2>Availability</h2>
       <p>
         We work to keep Still Need running and your files safe, but the service is provided &quot;as is&quot; without warranties of
-        any kind. Keep your own copies of documents you need for your work.
+        any kind. Keep your own copies of files you need for your work.
       </p>
 
       <h2>Limitation of liability</h2>

@@ -13,6 +13,7 @@ export async function logActivity(e: { preparerId: string; clientId?: string | n
 export const ACTIVITY_TEXT: Record<ActivityKind, string> = {
   CLIENT_UPLOAD: "Client uploaded",
   CLIENT_DOES_NOT_HAVE: "Client said they don't have",
+  CLIENT_ANSWERED: "Client answered",
   FILE_VIEWED: "You opened",
   FILES_DOWNLOADED: "You downloaded all files",
   FILE_DELETED: "You deleted",

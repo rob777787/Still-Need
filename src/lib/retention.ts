@@ -4,7 +4,7 @@ import { logActivity } from "./activity";
 
 /**
  * For preparers who chose a retention period: delete uploaded files of clients
- * archived longer ago than that. Client records and the activity log stay.
+ * archived longer ago than that, and clear their typed answers. Client records and the activity log stay.
  */
 export async function purgeExpiredFiles(now = new Date()) {
   const preparers = await db.preparer.findMany({ where: { retentionMonths: { not: null } }, select: { id: true, retentionMonths: true } });
@@ -22,8 +22,9 @@ export async function purgeExpiredFiles(now = new Date()) {
         await db.storedFile.delete({ where: { id: f.id } });
         deleted++;
       }
+      await db.item.updateMany({ where: { clientId: c.id, answer: { not: null } }, data: { answer: null } });
       await db.client.update({ where: { id: c.id }, data: { filesPurgedAt: now } });
-      await logActivity({ preparerId: p.id, clientId: c.id, kind: "FILES_EXPIRED", actor: "system", detail: `${c.files.length} file(s), ${p.retentionMonths} months after archiving` });
+      await logActivity({ preparerId: p.id, clientId: c.id, kind: "FILES_EXPIRED", actor: "system", detail: `${c.files.length} file(s) and typed answers, ${p.retentionMonths} months after archiving` });
     }
   }
   return { deleted };

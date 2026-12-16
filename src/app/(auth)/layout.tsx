@@ -11,10 +11,10 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
         <Logo light />
         <div>
           <Stamp big label="Received" />
-          <h2 style={{ marginTop: 28 }}>Stop chasing <span className="nobr">W-2s.</span></h2>
-          <p>Send each client one private link. They photograph what they owe you, and Still Need sends the reminders until every document is in.</p>
+          <h2 style={{ marginTop: 28 }}>Stop chasing logos.</h2>
+          <p>Send each client one private link. They upload files and type answers, and Still Need sends the reminders until everything is in.</p>
         </div>
-        <div className="auth-foot">{TRIAL_DAYS} days free, no card needed. Built for independent tax preparers.</div>
+        <div className="auth-foot">{TRIAL_DAYS} days free, no card needed. Built for web designers.</div>
       </aside>
       <main className="auth-main">
         <div className="auth-card">

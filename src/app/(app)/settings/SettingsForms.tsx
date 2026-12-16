@@ -122,7 +122,7 @@ export function PreferencesForm({ notifyUploads, retentionMonths }: { notifyUplo
           <option value="36">36 months after I archive the client</option>
           <option value="60">60 months after I archive the client</option>
         </select>
-        <div className="hint">Keeping fewer old documents means less to lose. Download what you need before archiving. The client record and activity history stay.</div>
+        <div className="hint">Keeping fewer old files means less to lose. Download what you need before archiving. The client record and activity history stay.</div>
       </div>
       <button className="btn small" disabled={pending}>Save</button>
     </form>

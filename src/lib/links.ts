@@ -36,6 +36,25 @@ export async function resolveToken(token: string) {
   return link;
 }
 
-export function smsText(firstName: string, preparerName: string, taxYear: number, url: string) {
-  return `Hi ${firstName}, it's ${preparerName}. For your ${taxYear} taxes I still need a few documents. You can snap photos of them here, no account needed: ${url}`;
+/** What the client's work is called in messages: their project name, or "your website". */
+export function projectName(c: { project?: string | null }) {
+  return c.project?.trim() || "your website";
+}
+
+export function smsText(firstName: string, designerName: string, project: string | null | undefined, url: string) {
+  return `Hi ${firstName}, it's ${designerName}. For ${projectName({ project })} I still need a few things from you. You can upload files and type answers here, no account needed: ${url}`;
+}
+
+/** The email that sends a client their private link. Used for single and bulk sends. */
+export function requestEmail(designerName: string, c: { firstName: string; project?: string | null }, labels: string[], url: string) {
+  const what = projectName(c);
+  return {
+    subject: `${designerName}: what I need from you for ${what}`,
+    text:
+      `Hi ${c.firstName},\n\n` +
+      `To get going on ${what}, ${designerName} needs these from you:\n\n` +
+      labels.map((l) => `  - ${l}`).join("\n") +
+      `\n\nOpen this private link to upload files or type your answers. No account or password needed:\n` +
+      `${url}\n\nThe link is just for you, so please don't forward it.\n`,
+  };
 }

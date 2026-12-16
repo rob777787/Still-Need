@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Stamp } from "@/app/components/Logo";
 
-export type CItem = { id: string; label: string; inPerson: boolean; dontHave: boolean; files: { id: string; name: string }[]; receivedAt: string | null; fresh?: boolean };
+export type CItem = { id: string; label: string; kind: "FILE" | "TEXT"; hint: string | null; answer: string | null; inPerson: boolean; dontHave: boolean; files: { id: string; name: string }[]; receivedAt: string | null; fresh?: boolean };
 
 const stampDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }).toUpperCase() : undefined);
 
@@ -16,8 +16,12 @@ const FileIcon = () => (
 
 type UploadState = { phase: "idle" } | { phase: "uploading"; pct: number } | { phase: "done"; name: string } | { phase: "error"; message: string };
 
-const MAX = 15 * 1024 * 1024;
-const ACCEPT = "image/jpeg,image/png,image/heic,image/heif,application/pdf,.heic,.heif,.jpg,.jpeg,.png,.pdf";
+const MAX_MB = 25; // matches MAX_UPLOAD_MB on the server
+const MAX = MAX_MB * 1024 * 1024;
+const ACCEPT = "image/*,application/pdf,.heic,.heif,.jpg,.jpeg,.png,.gif,.webp,.svg,.pdf,.ai,.eps,.psd,.zip,.docx,.xlsx,.pptx";
+const MAX_CHARS = 20_000; // matches MAX_ANSWER_CHARS on the server
+
+export const isReceived = (i: CItem) => i.files.length > 0 || !!i.answer || i.inPerson;
 
 function upload(token: string, itemId: string, file: File, onPct: (n: number) => void): Promise<{ ok: true; files: CItem["files"] } | { ok: false; message: string }> {
   return new Promise((resolve) => {
@@ -46,14 +50,39 @@ function Item({ token, item, onChange }: { token: string; item: CItem; onChange:
   const [st, setSt] = useState<UploadState>({ phase: "idle" });
   const cam = useRef<HTMLInputElement>(null);
   const pick = useRef<HTMLInputElement>(null);
-  const received = item.files.length > 0 || item.inPerson;
+  const received = isReceived(item);
   const busy = st.phase === "uploading";
+  const isText = item.kind === "TEXT";
+  const [draft, setDraft] = useState(item.answer ?? "");
+  const [saving, setSaving] = useState(false);
+  const [showUpload, setShowUpload] = useState(!isText || item.files.length > 0);
+  const dirty = draft.trim() !== (item.answer ?? "");
+
+  async function saveAnswer() {
+    if (draft.length > MAX_CHARS) return setSt({ phase: "error", message: `That's too long. Keep it under ${MAX_CHARS.toLocaleString("en-US")} characters, or upload it as a file.` });
+    setSaving(true);
+    const res = await fetch(`/api/c/${encodeURIComponent(token)}/answer`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ itemId: item.id, text: draft }),
+    }).catch(() => null);
+    const body = res ? await res.json().catch(() => ({})) : {};
+    setSaving(false);
+    if (res?.ok && body.ok) {
+      const answer: string | null = body.answer ?? null;
+      setDraft(answer ?? "");
+      onChange({ ...item, answer, dontHave: answer ? false : item.dontHave, receivedAt: answer ? new Date().toISOString() : item.receivedAt, fresh: !!answer && !item.answer });
+      setSt(answer ? { phase: "done", name: "" } : { phase: "idle" });
+    } else {
+      setSt({ phase: "error", message: body.error ?? "That didn't save. Check your connection and try again." });
+    }
+  }
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (file.size > MAX) return setSt({ phase: "error", message: "That file is too big. The limit is 15 MB." });
+    if (file.size > MAX) return setSt({ phase: "error", message: `That file is too big. The limit is ${MAX_MB} MB.` });
     setSt({ phase: "uploading", pct: 0 });
     const r = await upload(token, item.id, file, (pct) => setSt({ phase: "uploading", pct }));
     if (r.ok) {
@@ -96,24 +125,49 @@ function Item({ token, item, onChange }: { token: string; item: CItem; onChange:
         </div>
       )}
       {st.phase === "error" && <div className="cmsg err" role="alert">{st.message}{!received && " This one is still missing."}</div>}
-      {st.phase === "done" && <div className="cmsg info" role="status">Got it. {st.name} is saved and on its way to your preparer.</div>}
+      {st.phase === "done" && (
+        <div className="cmsg info" role="status">{st.name ? <>Got it. {st.name} is saved and sent.</> : <>Saved and sent. You can change it any time.</>}</div>
+      )}
 
-      {!item.inPerson && (
+      {!item.inPerson && isText && (
+        <div className="canswer">
+          <label className="sr-only" htmlFor={`a-${item.id}`}>{item.label}</label>
+          <textarea
+            id={`a-${item.id}`}
+            data-testid="answer"
+            rows={5}
+            maxLength={MAX_CHARS}
+            value={draft}
+            placeholder={item.hint ?? "Type your answer here."}
+            onChange={(e) => { setDraft(e.target.value); if (st.phase === "done") setSt({ phase: "idle" }); }}
+          />
+          <div className="cactions">
+            <button type="button" className="cbtn" disabled={saving || !dirty} aria-disabled={saving || !dirty} onClick={saveAnswer} data-testid="save-answer">
+              {saving ? "Saving…" : item.answer ? (draft.trim() ? "Save changes" : "Clear answer") : "Save answer"}
+            </button>
+            {!showUpload && (
+              <button type="button" className="linkbtn" onClick={() => setShowUpload(true)}>Or upload a file instead</button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!item.inPerson && showUpload && (
         <>
           <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
           <input ref={pick} type="file" accept={ACCEPT} hidden onChange={onFile} data-testid="file-input" />
           <div className="cactions">
             <button type="button" className="cbtn" disabled={busy} aria-disabled={busy} onClick={() => cam.current?.click()}>
-              <CameraIcon />{received ? "Add a photo" : "Take photo"}
+              <CameraIcon />{item.files.length ? "Add a photo" : "Take photo"}
             </button>
             <button type="button" className="cbtn alt" disabled={busy} aria-disabled={busy} onClick={() => pick.current?.click()}>
-              <FileIcon />{received ? "Add a file" : "Upload file"}
+              <FileIcon />{item.files.length ? "Add a file" : "Upload file"}
             </button>
           </div>
-          {!received && !item.dontHave && !busy && (
-            <button type="button" className="nothave" onClick={() => dontHave(false)}>I don&apos;t have this</button>
-          )}
         </>
+      )}
+      {!item.inPerson && !received && !item.dontHave && !busy && (
+        <button type="button" className="nothave" onClick={() => dontHave(false)}>I don&apos;t have this</button>
       )}
     </section>
   );
@@ -129,7 +183,7 @@ function StampFresh({ fresh, date }: { fresh: boolean; date?: string }) {
 
 export function ClientChecklist({ token, initial, preparerName }: { token: string; initial: CItem[]; preparerName: string }) {
   const [items, setItems] = useState(initial);
-  const missing = items.filter((i) => i.files.length === 0 && !i.inPerson);
+  const missing = items.filter((i) => !isReceived(i));
   const update = (next: CItem) => setItems((all) => all.map((i) => (i.id === next.id ? next : i)));
 
   if (items.length > 0 && missing.length === 0) {
@@ -138,7 +192,7 @@ export function ClientChecklist({ token, initial, preparerName }: { token: strin
         <div className="alldone" role="status" data-testid="all-done">
           <span className="thud-host"><Stamp big label="All received" /></span>
           <h2>You&apos;re done</h2>
-          <p style={{ margin: 0 }}>{preparerName} has everything on the list. You can close this page, and the reminders stop now. Thank you!</p>
+          <p style={{ margin: 0 }}>{preparerName} has everything on the list. You can close this page, and the reminders stop now. You can still come back and change an answer or add a file.</p>
         </div>
         {items.map((i) => <Item key={i.id} token={token} item={i} onChange={update} />)}
       </>

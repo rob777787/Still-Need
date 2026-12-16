@@ -2,6 +2,7 @@ import { db } from "./db";
 import { sendEmail } from "./email";
 import { env } from "./env";
 import { itemState } from "./status";
+import { projectName } from "./links";
 
 const QUIET_MINUTES = 30;
 
@@ -31,9 +32,9 @@ export async function notifyPreparerOfUpload(clientId: string, itemJustReceived:
   await sendEmail({
     to: c.preparer.email,
     preparerId: c.preparer.id,
-    subject: complete ? `${name} sent everything` : `${name} uploaded documents`,
+    subject: complete ? `${name} sent everything` : `${name} sent you something`,
     text: complete
-      ? `${name} has sent every document on their ${c.taxYear} list. Reminders have stopped.\n\nOpen the client: ${env.appUrl()}/clients/${c.id}\n`
-      : `${name} uploaded documents for ${c.taxYear}. ${missing} item${missing === 1 ? " is" : "s are"} still missing.\n\nOpen the client: ${env.appUrl()}/clients/${c.id}\n`,
+      ? `${name} has sent everything on their list for ${projectName(c)}. Reminders have stopped.\n\nOpen the client: ${env.appUrl()}/clients/${c.id}\n`
+      : `${name} sent files or answers for ${projectName(c)}. ${missing} item${missing === 1 ? " is" : "s are"} still missing.\n\nOpen the client: ${env.appUrl()}/clients/${c.id}\n`,
   }).catch(() => console.error("upload notification failed"));
 }

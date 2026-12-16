@@ -68,7 +68,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </>
         ) : (
           <>
-            <p>Ask for a code from your phone as well as your password when you log in. The FTC Safeguards Rule expects this for systems that hold client tax information.</p>
+            <p>Ask for a code from your phone as well as your password when you log in. Then a stolen password alone can&apos;t get anyone into your clients&apos; files.</p>
             <form action={beginTwoStepAction}><button className="btn">Turn on two-step login</button></form>
           </>
         )}

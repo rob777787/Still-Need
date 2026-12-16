@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import { Stamp } from "@/app/components/Logo";
 
 const ROWS = [
-  { label: "W-2 from Acme Corp", file: "IMG_2231.jpg", date: "FEB 3" },
-  { label: "1099-INT", file: "1099-INT-chase.pdf", date: "FEB 7" },
-  { label: "1098 mortgage interest", file: "IMG_2240.heic", date: "FEB 7" },
-  { label: "Photo ID", file: "license.jpg", date: "FEB 9" },
+  { label: "Logo files", file: "rosas-logo-final.svg", date: "FEB 3" },
+  { label: "About us text", file: "Typed, 164 words", date: "FEB 7" },
+  { label: "Photos of the bakery", file: "IMG_0412.jpg and 11 more", date: "FEB 7" },
+  { label: "Opening hours", file: "Typed, 6 lines", date: "FEB 9" },
 ];
 
-/** The one moving thing on the page: a client's folder filling in, each document stamped as it arrives. */
+/** The one moving thing on the page: a client's folder filling in, each item stamped as it arrives. */
 export function HeroForm() {
   const [done, setDone] = useState(1);
   const [animate, setAnimate] = useState(false);
@@ -27,14 +27,14 @@ export function HeroForm() {
   }, []);
   const complete = done >= ROWS.length;
   return (
-    <div className="hf" role="img" aria-label="A client's folder filling in, each document stamped received as it is uploaded">
-      <div className="hf-tab">Lopez, Maria</div>
+    <div className="hf" role="img" aria-label="A client's folder filling in, each item stamped received as it arrives">
+      <div className="hf-tab">Martinez, Rosa</div>
       <div className="hf-folder">
         <div className="hf-sheet">
           <div className="hf-head">
             <div>
-              <div className="hf-name">Maria Lopez</div>
-              <div className="hf-sub">2026 return</div>
+              <div className="hf-name">Rosa Martinez</div>
+              <div className="hf-sub">Rosa&apos;s Bakery website</div>
             </div>
             <div className={`hf-status ${complete ? "ok" : ""}`}>{complete ? "All in" : `${ROWS.length - done} still missing`}</div>
           </div>

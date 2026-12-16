@@ -13,8 +13,8 @@ const display = localFont({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Still Need: stop chasing clients for tax documents", template: "%s | Still Need" },
-  description: "Send each client one link. They photograph the W-2s, 1099s and IDs they still owe you, and Still Need reminds them until it's all in.",
+  title: { default: "Still Need: stop chasing clients for website content", template: "%s | Still Need" },
+  description: "For web designers. Send each client one link. They upload their logo and photos and type their About text, and Still Need reminds them until it's all in.",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#1d2b53" };

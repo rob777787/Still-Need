@@ -72,7 +72,9 @@ model Client {
   lastName          String
   email             String?
   mobile            String?
-  taxYear           Int
+  taxYear           Int       // kept for old data; no longer shown
+  project           String?   // e.g. "Website redesign"
+  dueDate           DateTime? // launch date the designer is working toward
   remindersEnabled  Boolean   @default(true)
   reminderGapDays   Int       @default(3)
   archivedAt        DateTime?
@@ -119,6 +121,9 @@ model Item {
   client             Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
   label              String
   position           Int           @default(0)
+  kind               ItemKind      @default(FILE)
+  answer             String?       // a typed answer from the client, for TEXT items (or alongside files)
+  answeredAt         DateTime?
   override           ItemOverride?
   clientDoesNotHave  DateTime?
   createdAt          DateTime      @default(now())
@@ -230,8 +235,14 @@ model EmailVerification {
   usedAt     DateTime?
 }
 
+enum ItemKind {
+  FILE
+  TEXT
+}
+
 enum ActivityKind {
   CLIENT_UPLOAD
+  CLIENT_ANSWERED
   CLIENT_DOES_NOT_HAVE
   FILE_VIEWED
   FILES_DOWNLOADED

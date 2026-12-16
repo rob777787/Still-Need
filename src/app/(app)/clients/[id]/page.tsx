@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { linkUrl, smsText, tokenOf } from "@/lib/links";
 import { clientStatus, itemState, STATUS_LABEL } from "@/lib/status";
 import { fmtBytes, fmtDate, fmtDateTime } from "@/lib/format";
-import { MAX_AUTO_REMINDERS } from "@/lib/checklist";
+import { daysUntil, formatDue, MAX_AUTO_REMINDERS } from "@/lib/checklist";
 import { ACTIVITY_TEXT } from "@/lib/activity";
 import {
   addItemAction,
@@ -18,7 +18,8 @@ import {
   revokeLinkAction,
   setOverrideAction,
 } from "@/app/actions/clients";
-import { LinkButtons, ReminderNow, EditClient, ConfirmDelete } from "./ClientPanels";
+import { LinkButtons, ReminderNow, EditClient, ConfirmDelete, CopyAnswer } from "./ClientPanels";
+import { KindTag } from "../new/NewClientForm";
 import { Stamp, stampDate } from "@/app/components/Logo";
 
 export const dynamic = "force-dynamic";
@@ -51,6 +52,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const active = states.filter((s) => s !== "not_needed").length;
   const status = clientStatus({ missing, activeItems: active, linkSentAt: link?.sentAt });
   const totalFiles = c.items.reduce((n, i) => n + i.files.length, 0);
+  const totalAnswers = c.items.filter((i) => i.answer).length;
+  const dueIn = c.dueDate ? daysUntil(c.dueDate) : null;
   const linkReminders = link ? c.reminders.filter((r) => r.linkId === link.id) : [];
   const lastRem = linkReminders.at(-1)?.sentAt ?? null;
   const nextDue =
@@ -68,7 +71,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         <p className="muted">The link stops working while the client is archived. Unarchive to turn it back on.</p>
       ) : !link ? (
         <>
-          <p className="muted">No link yet. Check the document list, then create {c.firstName}&apos;s private link. Only someone holding it can see this list.</p>
+          <p className="muted">No link yet. Check the list, then create {c.firstName}&apos;s private link. Only someone holding it can see this list.</p>
           <form action={createLinkAction}>
             <input type="hidden" name="clientId" value={c.id} />
             <button className="btn">Create link</button>
@@ -84,7 +87,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <LinkButtons
             clientId={c.id}
             url={url!}
-            sms={smsText(c.firstName, p.name, c.taxYear, url!)}
+            sms={smsText(c.firstName, p.name, c.project, url!)}
             hasEmail={!!c.email}
             mobile={c.mobile}
           />
@@ -102,7 +105,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
 
   return (
     <>
-      <Link className="back" href={`/dashboard?year=${c.taxYear}${c.archivedAt ? "&archived=1" : ""}`}>← All clients</Link>
+      <Link className="back" href={c.archivedAt ? "/dashboard?archived=1" : "/dashboard"}>← All clients</Link>
 
       <div className="folder">
         <div className="folder-tab">{c.lastName}, {c.firstName}</div>
@@ -111,7 +114,13 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             <div>
               <h1>{c.firstName} {c.lastName}</h1>
               <div className="folder-meta">
-                <span>Tax year {c.taxYear}</span>
+                {c.project && <span><b>{c.project}</b></span>}
+                {c.dueDate && (
+                  <span className={missing > 0 && dueIn! < 0 ? "late" : undefined}>
+                    Needed by {formatDue(c.dueDate)}
+                    {missing > 0 && (dueIn === 0 ? " (today)" : dueIn! < 0 ? ` (${-dueIn!} ${dueIn === -1 ? "day" : "days"} late)` : "")}
+                  </span>
+                )}
                 <span>{c.email ?? "No email"}</span>
                 <span>{c.mobile ?? "No mobile"}</span>
                 {c.archivedAt && <span><b>Archived {fmtDate(c.archivedAt)}</b></span>}
@@ -119,7 +128,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             </div>
             <div className="row">
               <span className={`pill ${status}`}>{STATUS_LABEL[status]}</span>
-              {totalFiles > 0 && <a className="btn secondary" href={`/api/clients/${c.id}/zip`}>Download all ({totalFiles})</a>}
+              {totalFiles + totalAnswers > 0 && <a className="btn secondary" href={`/api/clients/${c.id}/zip`}>Download all ({totalFiles + totalAnswers})</a>}
               <form action={archiveAction}>
                 <input type="hidden" name="clientId" value={c.id} />
                 <input type="hidden" name="archive" value={c.archivedAt ? "0" : "1"} />
@@ -139,9 +148,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       <div className="cols">
         <div>
           <div className="card">
-            <div className="spread" style={{ marginBottom: 10 }}><h2 style={{ margin: 0 }}>Documents</h2><small>{active - missing} of {active} in</small></div>
+            <div className="spread" style={{ marginBottom: 10 }}><h2 style={{ margin: 0 }}>What they owe you</h2><small>{active - missing} of {active} in</small></div>
             {c.items.length === 0 ? (
-              <div className="empty" style={{ padding: 16 }}><p>No documents on this list. Add one below.</p></div>
+              <div className="empty" style={{ padding: 16 }}><p>Nothing on this list. Add something below.</p></div>
             ) : (
               <div className="items">
                 {c.items.map((item, idx) => {
@@ -152,12 +161,22 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                       <div>
                         <div className="row">
                           <span className="item-name">{item.label}</span>
+                          <KindTag kind={item.kind} />
                           {s === "missing" && <span className="flagtab">Missing</span>}
                           {s === "not_needed" && <span className="pill not_needed">Not needed</span>}
                           {item.clientDoesNotHave && s === "missing" && (
                             <span className="pill flag">{c.firstName} says they don&apos;t have this</span>
                           )}
                         </div>
+                        {item.answer && (
+                          <div className="answer" data-testid="answer">
+                            <div className="spread">
+                              <small>{c.firstName} wrote{item.answeredAt ? `, ${fmtDateTime(item.answeredAt)}` : ""}</small>
+                              <CopyAnswer text={item.answer} />
+                            </div>
+                            <div className="answer-box">{item.answer}</div>
+                          </div>
+                        )}
                         {item.files.length > 0 ? (
                           <ul className="files">
                             {item.files.map((f) => (
@@ -169,7 +188,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                             ))}
                           </ul>
                         ) : s === "missing" ? (
-                          <small>Nothing uploaded yet.</small>
+                          <small>{item.kind === "TEXT" ? "No answer yet." : "Nothing uploaded yet."}</small>
                         ) : null}
                         <details style={{ marginTop: 6 }}>
                           <summary>Rename</summary>
@@ -181,7 +200,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                         </details>
                       </div>
                       <div className="item-side">
-                        {s === "received" && <Stamp date={stampDate(last?.createdAt)} />}
+                        {s === "received" && <Stamp date={stampDate(last?.createdAt ?? item.answeredAt ?? undefined)} />}
                         {s === "in_person" && <Stamp label="In person" />}
                         <div className="item-actions">
                           {item.clientDoesNotHave && s === "missing" && (
@@ -212,7 +231,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                               </form>
                             </>
                           )}
-                          {item.files.length === 0 && (
+                          {item.files.length === 0 && !item.answer && (
                             <form action={removeItemAction}>
                               <input type="hidden" name="itemId" value={item.id} />
                               <button className="btn small danger" aria-label={`Remove ${item.label}`}>Remove</button>
@@ -227,7 +246,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             )}
             <form action={addItemAction} className="addrow">
               <input type="hidden" name="clientId" value={c.id} />
-              <input type="text" name="label" placeholder="Add a document, like 1099-G" maxLength={100} required />
+              <input type="text" name="label" placeholder="Add something, like Menu PDF or Team bios" maxLength={100} required aria-label="New item" />
+              <select name="kind" aria-label="How they send it" defaultValue="FILE" style={{ width: "auto" }}>
+                <option value="FILE">Files</option>
+                <option value="TEXT">Typed answer</option>
+              </select>
               <button className="btn secondary">Add</button>
             </form>
           </div>
@@ -236,7 +259,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             <h2>Activity</h2>
             {c.filesPurgedAt && <div className="notice">Files were deleted automatically on {fmtDate(c.filesPurgedAt)} under your retention setting.</div>}
             {c.activity.length === 0 ? (
-              <p className="muted">Nothing yet. Uploads, views, downloads, links and reminders show up here.</p>
+              <p className="muted">Nothing yet. Uploads, answers, views, downloads, links and reminders show up here.</p>
             ) : (
               <details>
                 <summary>{c.activity.length} event{c.activity.length === 1 ? "" : "s"}, latest {fmtDateTime(c.activity[0].createdAt)}</summary>
@@ -290,7 +313,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <div className="card">
             <details>
               <summary>Edit client details</summary>
-              <EditClient client={{ id: c.id, firstName: c.firstName, lastName: c.lastName, email: c.email ?? "", mobile: c.mobile ?? "", taxYear: c.taxYear }} />
+              <EditClient client={{ id: c.id, firstName: c.firstName, lastName: c.lastName, email: c.email ?? "", mobile: c.mobile ?? "", project: c.project ?? "", dueDate: c.dueDate ? c.dueDate.toISOString().slice(0, 10) : "" }} />
             </details>
           </div>
         </div>

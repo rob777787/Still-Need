@@ -68,7 +68,7 @@ async function main() {
   const prep = await prepCtx.newPage();
   await signup(prep, A);
   check(prep.url().endsWith("/dashboard"), "preparer can sign up");
-  check(await prep.getByText("No clients for").isVisible(), "empty dashboard shows an empty state");
+  check(await prep.getByText("No clients yet").isVisible(), "empty dashboard shows an empty state");
   check(await prep.getByText("Confirm your email").isVisible(), "new account is asked to confirm its email");
   await prep.goto(`${BASE}/dev/inbox`);
   const verifyMail = await prep.locator("[data-testid=email]", { hasText: "Confirm your email" }).first().innerText();
@@ -80,14 +80,15 @@ async function main() {
   await prep.fill("#firstName", "Pat");
   await prep.fill("#lastName", "Phone");
   await prep.fill("#email", "pat.phone@example.com");
+  await prep.fill("#project", "Pat's Plants website");
   for (const box of await prep.locator("input[name=items]").all()) {
     const v = await box.getAttribute("value");
-    if (v !== "W-2" && v !== "Photo ID") await box.uncheck();
+    await box.setChecked(v === "Logo files" || v === "About us text");
   }
   await prep.click("button:has-text('Add client')");
   await prep.waitForURL(/\/clients\/(?!new\b)[a-z0-9]+$/);
   const clientId = prep.url().split("/").pop()!;
-  check((await prep.locator("[data-testid=item]").count()) === 2, "client created with the 2 chosen documents");
+  check((await prep.locator("[data-testid=item]").count()) === 2, "client created with the 2 chosen items");
   check(await prep.getByText("No link yet").first().isVisible(), "no link yet shows an empty state");
 
   // 2. Create and email the link.
@@ -96,6 +97,7 @@ async function main() {
   await linkInput.waitFor();
   const url = await linkInput.inputValue();
   const token = url.split("/c/")[1];
+  check((await prep.locator("[data-testid=item][data-label='About us text'] .kindtag").innerText()) === "typed", "About us text is a typed-answer item");
   check(token.length >= 43, `link token is long (${token.length} chars, 256 bits)`);
   const dbLink = await db.clientLink.findFirstOrThrow({ where: { clientId } });
   check(!JSON.stringify(dbLink).includes(token), "raw token is not stored in the database");
@@ -105,7 +107,7 @@ async function main() {
   let row = await dashboardRow(prep, "Phone, Pat");
   check(row.missing === 2 && row.received === 0 && row.status === "Waiting", `dashboard before upload: ${JSON.stringify(row)}`);
 
-  // 3. A phone with no account opens the link and photographs the W-2.
+  // 3. A phone with no account opens the link and photographs the logo.
   const phoneCtx = await browser.newContext({ ...devices["iPhone 13"] });
   const phone = await phoneCtx.newPage();
   await phone.goto(url);
@@ -118,15 +120,17 @@ async function main() {
     c.width = 400; c.height = 300;
     const g = c.getContext("2d")!;
     g.fillStyle = "#fff"; g.fillRect(0, 0, 400, 300);
-    g.fillStyle = "#000"; g.font = "24px sans-serif"; g.fillText("W-2 test photo", 40, 150);
+    g.fillStyle = "#000"; g.font = "24px sans-serif"; g.fillText("Logo test photo", 40, 150);
     const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), "image/jpeg", 0.8));
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let s = ""; bytes.forEach((b) => (s += String.fromCharCode(b)));
     return btoa(s);
   });
   const jpeg = Buffer.from(jpegB64, "base64");
-  const w2 = phone.locator("[data-testid=citem][data-label='W-2']");
-  const idItem = phone.locator("[data-testid=citem][data-label='Photo ID']");
+  const w2 = phone.locator("[data-testid=citem][data-label='Logo files']");
+  const idItem = phone.locator("[data-testid=citem][data-label='About us text']");
+  check(await phone.getByText("Pat's Plants website").isVisible(), "client page names the project");
+  check((await idItem.locator("[data-testid=answer]").count()) === 1 && (await w2.locator("[data-testid=answer]").count()) === 0, "typed item shows a text box; file item doesn't");
 
   // A fake "jpg" (really text) is rejected by content and the item stays missing.
   await w2.locator("[data-testid=file-input]").setInputFiles({ name: "evil.jpg", mimeType: "image/jpeg", buffer: Buffer.from("<script>alert(1)</script>") });
@@ -135,27 +139,27 @@ async function main() {
 
   // The camera input is the one with capture=environment; Playwright sets its file like a phone camera would.
   await w2.locator("input[capture]").setInputFiles({ name: "IMG_0412.jpg", mimeType: "image/jpeg", buffer: jpeg });
-  await w2.locator("[data-received='1']").or(phone.locator("[data-testid=citem][data-label='W-2'][data-received='1']")).first().waitFor();
-  check((await w2.getAttribute("data-received")) === "1", "W-2 row flips to received on the same page, no reload");
+  await w2.locator("[data-received='1']").or(phone.locator("[data-testid=citem][data-label='Logo files'][data-received='1']")).first().waitFor();
+  check((await w2.getAttribute("data-received")) === "1", "Logo row flips to received on the same page, no reload");
   check(await w2.getByText("IMG_0412.jpg", { exact: true }).isVisible(), "received row shows the file name");
-  check((await idItem.getAttribute("data-received")) === "0", "the other row (Photo ID) is still missing");
+  check((await idItem.getAttribute("data-received")) === "0", "the other row (About us text) is still missing");
   const stored = await db.storedFile.findMany({ where: { clientId } });
-  check(stored.length === 1 && stored[0].mimeType === "image/jpeg", "exactly one file stored, on the W-2 row's client");
-  const w2Item = await db.item.findFirstOrThrow({ where: { clientId, label: "W-2" } });
-  check(stored[0].itemId === w2Item.id, "file is attached to the correct row (W-2)");
+  check(stored.length === 1 && stored[0].mimeType === "image/jpeg", "exactly one file stored, on the logo row's client");
+  const w2Item = await db.item.findFirstOrThrow({ where: { clientId, label: "Logo files" } });
+  check(stored[0].itemId === w2Item.id, "file is attached to the correct row (Logo files)");
 
   await phone.reload();
-  check((await phone.locator("[data-testid=citem][data-label='W-2']").getAttribute("data-received")) === "1", "refresh shows the saved file");
+  check((await phone.locator("[data-testid=citem][data-label='Logo files']").getAttribute("data-received")) === "1", "refresh shows the saved file");
 
   // 4. Dashboard moves from missing to received.
   row = await dashboardRow(prep, "Phone, Pat");
   check(row.received === 1 && row.missing === 1, `dashboard after upload: ${JSON.stringify(row)}`);
 
-  check((await inboxCount(prep, "Phone uploaded documents")) === 1, "preparer gets one email about the upload");
+  check((await inboxCount(prep, "Phone sent you something")) === 1, "designer gets one email about the upload");
   await prep.goto(`${BASE}/clients/${clientId}`);
   await prep.locator("summary", { hasText: "event" }).click();
   const activityText = await prep.locator("[data-testid=activity]").innerText();
-  check(activityText.includes("Client uploaded: W-2: IMG_0412.jpg") && activityText.includes("Link emailed"), "activity log shows the link email and the upload");
+  check(activityText.includes("Client uploaded: Logo files: IMG_0412.jpg") && activityText.includes("Link emailed"), "activity log shows the link email and the upload");
 
   // 5. A reminder is generated for the still-missing item, exactly once per window.
   const before = await inboxCount(prep, "Reminder:");
@@ -167,16 +171,29 @@ async function main() {
   await runReminderPass();
   const reminders = (await prep.goto(`${BASE}/dev/inbox`), await prep.locator("[data-testid=email]", { hasText: "Reminder:" }).allInnerTexts());
   check(reminders.length === 1, "re-running the pass does not email the same reminder twice");
-  check(reminders[0]?.includes("Photo ID") && !reminders[0]?.includes("  - W-2"), "reminder lists only the missing item (Photo ID)");
+  check(reminders[0]?.includes("About us text") && !reminders[0]?.includes("  - Logo files"), "reminder lists only the missing item (About us text)");
+  check(reminders[0]?.includes("Pat's Plants website"), "reminder names the project");
 
   // 6. The client finishes the list; reminders stop.
   await phone.goto(url);
-  await phone.locator("[data-testid=citem][data-label='Photo ID'] input[capture]").setInputFiles({ name: "license.jpg", mimeType: "image/jpeg", buffer: jpeg });
+  const about = phone.locator("[data-testid=citem][data-label='About us text']");
+  const tooLong = await phone.request.post(`${BASE}/api/c/${token}/answer`, { data: { itemId: (await db.item.findFirstOrThrow({ where: { clientId, label: "About us text" } })).id, text: "x".repeat(20_001) } });
+  check(tooLong.status() === 413, `an over-long answer is refused (HTTP ${tooLong.status()})`);
+  await about.locator("textarea").fill("We grow houseplants in Leeds.\nFamily run since 2015.");
+  await about.locator("[data-testid=save-answer]").click();
   await phone.locator("[data-testid=all-done]").waitFor();
+  const saved = await db.item.findFirstOrThrow({ where: { clientId, label: "About us text" } });
+  check(saved.answer === "We grow houseplants in Leeds.\nFamily run since 2015." && !!saved.answeredAt, "typed answer is saved on the right item");
+  await phone.reload();
+  check((await phone.locator("[data-testid=citem][data-label='About us text'] textarea").inputValue()).startsWith("We grow houseplants"), "refresh shows the saved answer");
   check(await phone.getByText("You're done").isVisible(), "client page says they're done");
   row = await dashboardRow(prep, "Phone, Pat");
   check(row.missing === 0 && row.status === "Complete", `dashboard shows complete: ${JSON.stringify(row)}`);
-  check((await inboxCount(prep, "Phone sent everything")) === 1, "preparer gets an email when the list is complete");
+  check((await inboxCount(prep, "Phone sent everything")) === 1, "designer gets an email when the list is complete");
+  await prep.goto(`${BASE}/clients/${clientId}`);
+  check(await prep.locator("[data-testid=item][data-label='About us text'] .answer-box").innerText() === "We grow houseplants in Leeds.\nFamily run since 2015.", "designer sees the typed answer on the client page");
+  const answerLog = await db.activityEvent.findFirst({ where: { clientId, kind: "CLIENT_ANSWERED" } });
+  check(!!answerLog && !answerLog.detail?.includes("houseplants"), "activity log records the answer without its text");
   await backdate(clientId, 30);
   await runReminderPass();
   const manual = await sendReminder(clientId, "MANUAL");
@@ -193,7 +210,7 @@ async function main() {
   const upRes = await phone.request.post(`${BASE}/api/c/${token}/upload`, { multipart: { itemId: w2Item.id, file: { name: "x.jpg", mimeType: "image/jpeg", buffer: jpeg } } });
   check(upRes.status() === 404, `upload with revoked token refused (HTTP ${upRes.status()})`);
   await db.item.update({ where: { id: w2Item.id }, data: { override: null } });
-  await db.item.create({ data: { clientId, label: "1099-INT", position: 9 } }); // something missing again
+  await db.item.create({ data: { clientId, label: "Menu PDF", position: 9 } }); // something missing again
   const revokedReminder = await sendReminder(clientId, "MANUAL");
   const newLink = await db.clientLink.findFirstOrThrow({ where: { clientId, revokedAt: null } });
   check(!revokedReminder.sent && newLink.sentAt === null, `no email to a revoked link (new link not sent yet: ${revokedReminder.reason})`);
@@ -217,7 +234,21 @@ async function main() {
   check(own.status() === 200 && own.headers()["content-type"] === "image/jpeg", "preparer A can open the uploaded file");
   const zip = await prep.request.get(`${BASE}/api/clients/${clientId}/zip`);
   const zipBody = await zip.body();
-  check(zip.status() === 200 && zipBody.subarray(0, 2).toString() === "PK" && zipBody.includes("W-2/IMG_0412.jpg"), "preparer A can download everything as a zip");
+  check(zip.status() === 200 && zipBody.subarray(0, 2).toString() === "PK" && zipBody.includes("Logo files/IMG_0412.jpg") && zipBody.includes("All answers.txt"), "preparer A can download everything as a zip");
+
+  // An SVG is accepted (logos often are), but is only ever downloaded, never shown inline.
+  const freshUrl = await prep.goto(`${BASE}/clients/${clientId}`).then(() => prep.locator("[data-testid=client-link]").inputValue());
+  const freshToken = freshUrl.split("/c/")[1];
+  const svg = Buffer.from('<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><script>alert(1)</script><rect width="10" height="10"/></svg>');
+  const svgUp = await phone.request.post(`${BASE}/api/c/${freshToken}/upload`, { multipart: { itemId: w2Item.id, file: { name: "logo.svg", mimeType: "image/svg+xml", buffer: svg } } });
+  const svgFile = (await svgUp.json()).file;
+  const svgGet = await prep.request.get(`${BASE}/api/files/${svgFile?.id}`);
+  check(
+    svgUp.status() === 200 && svgGet.headers()["content-disposition"]?.startsWith("attachment") && svgGet.headers()["content-type"] === "application/octet-stream",
+    `SVG upload accepted and served only as a download (${svgGet.headers()["content-type"]})`,
+  );
+  const exe = await phone.request.post(`${BASE}/api/c/${freshToken}/upload`, { multipart: { itemId: w2Item.id, file: { name: "logo.svg", mimeType: "image/svg+xml", buffer: Buffer.from("MZ\x90\x00 not an svg") } } });
+  check(exe.status() === 415, `a non-image renamed .svg is refused (HTTP ${exe.status()})`);
 
   // Viewing a file is recorded.
   check((await db.activityEvent.count({ where: { clientId, kind: "FILE_VIEWED" } })) >= 1, "opening a file is recorded in the activity log");
@@ -306,6 +337,7 @@ async function main() {
   await purgeExpiredFiles();
   check((await db.storedFile.count({ where: { clientId } })) === 0 && keys.length > 0, "files are deleted after the retention period");
   check((await db.client.findUniqueOrThrow({ where: { id: clientId } })).filesPurgedAt !== null, "client record stays, marked as purged");
+  check((await db.item.count({ where: { clientId, answer: { not: null } } })) === 0, "typed answers are cleared after the retention period too");
 
   // 11. Login is rate limited.
   const rl = await (await browser.newContext()).newPage();

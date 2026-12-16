@@ -2,8 +2,40 @@
 
 import { useActionState } from "react";
 import { createClientAction } from "@/app/actions/clients";
+import type { ChecklistEntry } from "@/lib/checklist";
 
-export function NewClientForm({ checklist, taxYear }: { checklist: string[]; taxYear: number }) {
+export function KindTag({ kind }: { kind: "FILE" | "TEXT" }) {
+  return <span className={`kindtag ${kind === "TEXT" ? "text" : "file"}`}>{kind === "TEXT" ? "typed" : "files"}</span>;
+}
+
+export function ChecklistPicker({ items, checked }: { items: ChecklistEntry[]; checked: string[] }) {
+  return (
+    <>
+      <div className="grid2" style={{ gap: 4 }}>
+        {items.map((i) => (
+          <label key={i.label} className="pick">
+            <input type="checkbox" name="items" value={i.label} defaultChecked={checked.includes(i.label)} /> <span>{i.label}</span> <KindTag kind={i.kind} />
+          </label>
+        ))}
+      </div>
+      <div className="grid2" style={{ marginTop: 14, alignItems: "start" }}>
+        <div className="field">
+          <label htmlFor="extra">Anything else <small>(one per line)</small></label>
+          <textarea id="extra" name="extra" rows={3} placeholder="e.g. Domain login details (send separately)" />
+        </div>
+        <div className="field">
+          <label htmlFor="extraKind">They send those by</label>
+          <select id="extraKind" name="extraKind" defaultValue="FILE">
+            <option value="FILE">Uploading files</option>
+            <option value="TEXT">Typing an answer (or a file)</option>
+          </select>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function NewClientForm({ checklist, starter }: { checklist: ChecklistEntry[]; starter: string[] }) {
   const [state, action, pending] = useActionState(createClientAction, undefined);
   return (
     <form action={action}>
@@ -16,25 +48,15 @@ export function NewClientForm({ checklist, taxYear }: { checklist: string[]; tax
           <div className="field"><label htmlFor="mobile">Mobile <small>(optional)</small></label><input id="mobile" name="mobile" type="tel" /></div>
         </div>
         <div className="hint" style={{ marginTop: -6, marginBottom: 12 }}>Add at least one of email or mobile. Reminders go by email.</div>
-        <div className="field" style={{ maxWidth: 160 }}>
-          <label htmlFor="taxYear">Tax year</label>
-          <input id="taxYear" name="taxYear" type="number" defaultValue={taxYear} min={2000} max={2100} required />
+        <div className="grid2">
+          <div className="field"><label htmlFor="project">Project <small>(optional)</small></label><input id="project" name="project" type="text" maxLength={120} placeholder="e.g. Rosa's Bakery website" /></div>
+          <div className="field"><label htmlFor="dueDate">Content needed by <small>(optional)</small></label><input id="dueDate" name="dueDate" type="date" /></div>
         </div>
       </div>
       <div className="card">
-        <h2>Documents this client still owes</h2>
-        <p className="muted">Uncheck anything that doesn&apos;t apply. Each row takes as many files as the client has (three W-2s go on one W-2 row). You can change this list later.</p>
-        <div className="grid2" style={{ gap: 4 }}>
-          {checklist.map((label) => (
-            <label key={label} style={{ fontWeight: 400, display: "flex", gap: 8, alignItems: "center" }}>
-              <input type="checkbox" name="items" value={label} defaultChecked /> {label}
-            </label>
-          ))}
-        </div>
-        <div className="field" style={{ marginTop: 14 }}>
-          <label htmlFor="extra">Other documents <small>(one per line)</small></label>
-          <textarea id="extra" name="extra" rows={3} style={{ width: "100%", font: "inherit", padding: 8, borderRadius: 8, border: "1px solid #cfcac0" }} placeholder="e.g. Brokerage year-end summary" />
-        </div>
+        <h2>What this client still owes you</h2>
+        <p className="muted">Tick what you need. &ldquo;Files&rdquo; rows take uploads like logos and photos. &ldquo;Typed&rdquo; rows give the client a box to write in, and they can attach a file too. You can change the list later.</p>
+        <ChecklistPicker items={checklist} checked={starter} />
       </div>
       <div style={{ marginTop: 16 }}><button className="btn" disabled={pending}>{pending ? "Saving…" : "Add client"}</button></div>
     </form>

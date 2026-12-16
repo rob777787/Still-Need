@@ -4,23 +4,20 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requirePreparer } from "@/lib/auth";
 import { accessFor, INACTIVE_MESSAGE } from "@/lib/billing";
-import { DEFAULT_CHECKLIST, defaultTaxYear } from "@/lib/checklist";
+import { itemsFromForm } from "@/lib/checklist";
 import { emailClientLink, parseCsv, rowsToClients, sameClientKey, unsentClients, type ImportProblem } from "@/lib/bulk";
 
 const MAX_BYTES = 1024 * 1024;
 const MAX_ROWS = 2000;
 
 export type ImportState =
-  | { error?: string; added?: number; skipped?: ImportProblem[]; duplicates?: number; year?: number }
+  | { error?: string; added?: number; skipped?: ImportProblem[]; duplicates?: number }
   | undefined;
 
 /** Create many clients from a CSV file or pasted spreadsheet rows, each with the same starting list. */
 export async function importClientsAction(_: ImportState, form: FormData): Promise<ImportState> {
   const p = await requirePreparer();
   if (!accessFor(p).active) return { error: INACTIVE_MESSAGE };
-
-  const taxYear = Math.round(Number(form.get("taxYear")));
-  if (!Number.isInteger(taxYear) || taxYear < 2000 || taxYear > 2100) return { error: "Pick a tax year between 2000 and 2100." };
 
   let text = String(form.get("pasted") ?? "");
   const file = form.get("file");
@@ -38,13 +35,11 @@ export async function importClientsAction(_: ImportState, form: FormData): Promi
   const { ok, problems, error } = rowsToClients(rows);
   if (error) return { error };
 
-  const picked = form.getAll("items").map(String).filter((l) => DEFAULT_CHECKLIST.includes(l));
-  const extra = String(form.get("extra") ?? "").split("\n").map((s) => s.trim().slice(0, 100)).filter(Boolean);
-  const labels = [...picked, ...extra];
-  if (labels.length === 0) return { error: "Pick at least one document for the starting list." };
+  const items = itemsFromForm(form);
+  if (items.length === 0) return { error: "Pick at least one thing for the starting list." };
 
-  // Skip anyone already on this year's list, and repeats inside the file.
-  const existing = await db.client.findMany({ where: { preparerId: p.id, taxYear }, select: { firstName: true, lastName: true, email: true } });
+  // Skip anyone already on your active list, and repeats inside the file.
+  const existing = await db.client.findMany({ where: { preparerId: p.id, archivedAt: null }, select: { firstName: true, lastName: true, email: true } });
   const seen = new Set(existing.map(sameClientKey));
   let duplicates = 0;
   const fresh = ok.filter((r) => {
@@ -66,26 +61,26 @@ export async function importClientsAction(_: ImportState, form: FormData): Promi
             lastName: r.lastName,
             email: r.email || null,
             mobile: r.mobile || null,
-            taxYear,
-            items: { create: labels.map((label, position) => ({ label, position })) },
+            project: r.project || null,
+            taxYear: new Date().getFullYear(),
+            items: { create: items },
           },
         }),
       ),
     );
   }
   revalidatePath("/dashboard");
-  return { added: fresh.length, skipped: problems, duplicates, year: taxYear };
+  return { added: fresh.length, skipped: problems, duplicates };
 }
 
 export type BulkState = { error?: string; notice?: string; failed?: string[] } | undefined;
 
-/** Email a link to every client in the year who has an email and hasn't been sent one. */
-export async function sendAllLinksAction(_: BulkState, form: FormData): Promise<BulkState> {
+/** Email a link to every active client who has an email and hasn't been sent one. */
+export async function sendAllLinksAction(_: BulkState, _form: FormData): Promise<BulkState> {
   const p = await requirePreparer();
   if (!accessFor(p).active) return { error: INACTIVE_MESSAGE };
   if (!p.emailVerifiedAt) return { error: "Confirm your email address first (check your inbox), then try again." };
-  const taxYear = Math.round(Number(form.get("taxYear")));
-  const clients = await unsentClients(p.id, taxYear);
+  const clients = await unsentClients(p.id);
   let sent = 0;
   const failed: string[] = [];
   for (const c of clients) {
@@ -96,55 +91,4 @@ export async function sendAllLinksAction(_: BulkState, form: FormData): Promise<
   revalidatePath("/dashboard");
   if (clients.length === 0) return { notice: "Everyone with an email already has their link." };
   return { notice: `Emailed ${sent} ${sent === 1 ? "client" : "clients"} their link.`, failed };
-}
-
-export type RolloverState = { error?: string; notice?: string } | undefined;
-
-/** Start a new tax year from an old one: same clients, same documents, nothing received yet. */
-export async function rolloverAction(_: RolloverState, form: FormData): Promise<RolloverState> {
-  const p = await requirePreparer();
-  if (!accessFor(p).active) return { error: INACTIVE_MESSAGE };
-  const from = Math.round(Number(form.get("from")));
-  const to = defaultTaxYear();
-  if (!Number.isInteger(from) || from >= to) return { error: "Pick an earlier tax year to copy from." };
-
-  const source = await db.client.findMany({
-    where: { preparerId: p.id, taxYear: from },
-    include: { items: { where: { OR: [{ override: null }, { override: "IN_PERSON" }] }, orderBy: { position: "asc" }, select: { label: true } } },
-  });
-  const existing = await db.client.findMany({ where: { preparerId: p.id, taxYear: to }, select: { firstName: true, lastName: true, email: true } });
-  const seen = new Set(existing.map(sameClientKey));
-  const todo = source.filter((c) => {
-    const k = sameClientKey(c);
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
-  for (let i = 0; i < todo.length; i += 200) {
-    await db.$transaction(
-      todo.slice(i, i + 200).map((c) => {
-        const labels = c.items.length ? c.items.map((x) => x.label) : DEFAULT_CHECKLIST.slice(0, 3);
-        return db.client.create({
-          data: {
-            preparerId: p.id,
-            firstName: c.firstName,
-            lastName: c.lastName,
-            email: c.email,
-            mobile: c.mobile,
-            taxYear: to,
-            remindersEnabled: c.remindersEnabled,
-            reminderGapDays: c.reminderGapDays,
-            items: { create: labels.map((label, position) => ({ label, position })) },
-          },
-        });
-      }),
-    );
-  }
-  revalidatePath("/dashboard");
-  const skipped = source.length - todo.length;
-  return {
-    notice:
-      `Copied ${todo.length} ${todo.length === 1 ? "client" : "clients"} into ${to}, with last year's document lists.` +
-      (skipped ? ` ${skipped} ${skipped === 1 ? "was" : "were"} already there.` : ""),
-  };
 }

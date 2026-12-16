@@ -59,7 +59,7 @@ export function ReminderNow({ clientId }: { clientId: string }) {
   );
 }
 
-type C = { id: string; firstName: string; lastName: string; email: string; mobile: string; taxYear: number };
+type C = { id: string; firstName: string; lastName: string; email: string; mobile: string; project: string; dueDate: string };
 
 export function EditClient({ client }: { client: C }) {
   const [state, action, pending] = useActionState(updateClientAction, undefined);
@@ -73,7 +73,8 @@ export function EditClient({ client }: { client: C }) {
         <div className="field"><label>Last name</label><input name="lastName" type="text" defaultValue={client.lastName} required /></div>
         <div className="field"><label>Email</label><input name="email" type="email" defaultValue={client.email} /></div>
         <div className="field"><label>Mobile</label><input name="mobile" type="tel" defaultValue={client.mobile} /></div>
-        <div className="field"><label>Tax year</label><input name="taxYear" type="number" defaultValue={client.taxYear} /></div>
+        <div className="field"><label>Project</label><input name="project" type="text" maxLength={120} defaultValue={client.project} /></div>
+        <div className="field"><label>Content needed by</label><input name="dueDate" type="date" defaultValue={client.dueDate} /></div>
       </div>
       <button className="btn small" disabled={pending}>Save</button>
     </form>
@@ -90,5 +91,21 @@ export function ConfirmDelete({ fileId, name }: { fileId: string; name: string }
       <button className="btn danger small">Delete</button>{" "}
       <button type="button" className="btn ghost small" onClick={() => setAsking(false)}>Keep</button>
     </form>
+  );
+}
+
+export function CopyAnswer({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      className="btn ghost small"
+      onClick={async () => {
+        setDone(await copy(text));
+        setTimeout(() => setDone(false), 2000);
+      }}
+    >
+      {done ? "Copied" : "Copy"}
+    </button>
   );
 }

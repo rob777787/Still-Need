@@ -5,8 +5,9 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requirePreparer } from "@/lib/auth";
-import { DEFAULT_CHECKLIST } from "@/lib/checklist";
-import { activeLink, issueLink, linkUrl, tokenOf } from "@/lib/links";
+import { itemsFromForm, parseDueDate } from "@/lib/checklist";
+import { activeLink, issueLink, linkUrl, requestEmail, tokenOf } from "@/lib/links";
+import { MISSING_WHERE } from "@/lib/status";
 import { sendEmail } from "@/lib/email";
 import { storage } from "@/lib/storage";
 import { logActivity } from "@/lib/activity";
@@ -43,7 +44,7 @@ const clientSchema = z
     lastName: z.string().trim().min(1, "Last name is required.").max(80),
     email: z.union([z.literal(""), z.string().trim().toLowerCase().email("That email address doesn't look right.").max(254)]),
     mobile: z.union([z.literal(""), z.string().trim().regex(/^[+()\d\s.-]{7,25}$/, "That mobile number doesn't look right.")]),
-    taxYear: z.coerce.number().int().min(2000).max(2100),
+    project: z.string().trim().max(120, "Keep the project name under 120 characters."),
   })
   .refine((v) => v.email || v.mobile, { message: "Add an email or a mobile number (or both)." });
 
@@ -55,16 +56,13 @@ export async function createClientAction(_: ActionState, form: FormData): Promis
     lastName: form.get("lastName"),
     email: form.get("email") ?? "",
     mobile: form.get("mobile") ?? "",
-    taxYear: form.get("taxYear"),
+    project: form.get("project") ?? "",
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const picked = form.getAll("items").map(String).filter((l) => DEFAULT_CHECKLIST.includes(l));
-  const extra = String(form.get("extra") ?? "")
-    .split("\n")
-    .map((s) => s.trim().slice(0, 100))
-    .filter(Boolean);
-  const labels = [...picked, ...extra];
-  if (labels.length === 0) return { error: "Pick at least one document." };
+  const dueDate = parseDueDate(form.get("dueDate"));
+  if (dueDate === undefined) return { error: "That date doesn't look right." };
+  const items = itemsFromForm(form);
+  if (items.length === 0) return { error: "Pick at least one thing they need to send." };
   const d = parsed.data;
   const client = await db.client.create({
     data: {
@@ -73,8 +71,10 @@ export async function createClientAction(_: ActionState, form: FormData): Promis
       lastName: d.lastName,
       email: d.email || null,
       mobile: d.mobile || null,
-      taxYear: d.taxYear,
-      items: { create: labels.map((label, position) => ({ label, position })) },
+      project: d.project || null,
+      dueDate,
+      taxYear: new Date().getFullYear(),
+      items: { create: items },
     },
   });
   revalidatePath("/dashboard");
@@ -88,13 +88,15 @@ export async function updateClientAction(_: ActionState, form: FormData): Promis
     lastName: form.get("lastName"),
     email: form.get("email") ?? "",
     mobile: form.get("mobile") ?? "",
-    taxYear: form.get("taxYear"),
+    project: form.get("project") ?? "",
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const dueDate = parseDueDate(form.get("dueDate"));
+  if (dueDate === undefined) return { error: "That date doesn't look right." };
   const d = parsed.data;
   await db.client.update({
     where: { id: client.id },
-    data: { firstName: d.firstName, lastName: d.lastName, email: d.email || null, mobile: d.mobile || null, taxYear: d.taxYear },
+    data: { firstName: d.firstName, lastName: d.lastName, email: d.email || null, mobile: d.mobile || null, project: d.project || null, dueDate },
   });
   done(client.id);
   return { notice: "Saved." };
@@ -107,7 +109,8 @@ export async function addItemAction(form: FormData) {
   const label = String(form.get("label") ?? "").trim().slice(0, 100);
   if (!label) return;
   const max = await db.item.aggregate({ where: { clientId: client.id }, _max: { position: true } });
-  await db.item.create({ data: { clientId: client.id, label, position: (max._max.position ?? 0) + 1 } });
+  const kind = form.get("kind") === "TEXT" ? "TEXT" : "FILE";
+  await db.item.create({ data: { clientId: client.id, label, kind, position: (max._max.position ?? 0) + 1 } });
   done(client.id);
 }
 
@@ -122,7 +125,7 @@ export async function renameItemAction(form: FormData) {
 export async function removeItemAction(form: FormData) {
   const { item } = await ownedItem(form.get("itemId"));
   // Never throw away a client's upload by removing its row. Mark it "not needed" instead.
-  if (item._count.files > 0) return;
+  if (item._count.files > 0 || item.answer) return;
   await db.item.delete({ where: { id: item.id } });
   done(item.clientId);
 }
@@ -192,22 +195,10 @@ export async function emailLinkAction(_: ActionState, form: FormData): Promise<A
   const link = await activeLink(client.id);
   if (!link) return { error: "Create a link first." };
   if (!client.email) return { error: "This client has no email address. Use Copy text instead." };
-  const items = await db.item.findMany({
-    where: { clientId: client.id, override: null, files: { none: {} } },
-    orderBy: { position: "asc" },
-  });
+  const items = await db.item.findMany({ where: { clientId: client.id, ...MISSING_WHERE }, orderBy: { position: "asc" } });
+  if (items.length === 0) return { error: "Nothing is missing, so there's nothing to ask for." };
   try {
-    await sendEmail({
-      to: client.email,
-      preparerId: p.id,
-      subject: `${p.name}: documents needed for your ${client.taxYear} taxes`,
-      text:
-        `Hi ${client.firstName},\n\n` +
-        `To get started on your ${client.taxYear} taxes, ${p.name} needs these documents:\n\n` +
-        items.map((i) => `  - ${i.label}`).join("\n") +
-        `\n\nOpen this private link on your phone and take a photo of each one. No account or password needed:\n` +
-        `${linkUrl(tokenOf(link))}\n\nThe link is just for you, so please don't forward it.\n`,
-    });
+    await sendEmail({ to: client.email, preparerId: p.id, ...requestEmail(p.name, client, items.map((i) => i.label), linkUrl(tokenOf(link))) });
   } catch {
     return { error: "The email could not be sent. Try again, or use Copy link." };
   }
