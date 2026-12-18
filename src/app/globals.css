@@ -280,3 +280,10 @@ tr.is-overdue td:first-child { box-shadow: inset 4px 0 0 var(--flag); }
 .nobr { white-space: nowrap; }
 .bulkbar { display: flex; justify-content: space-between; align-items: center; gap: 14px 20px; flex-wrap: wrap; background: var(--manila-2); border: 1px solid var(--manila-edge); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 14px; }
 .bulkbar .muted { color: #6b5a2c; }
+.plans { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px 0 14px; }
+.plan { border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.plan:first-child { border: 2px solid var(--ink); }
+.plan b { font-size: 1.1rem; }
+.plan span { color: var(--ink-2); font-size: .92rem; flex: 1; }
+.plan form { margin-top: 6px; }
+@media (max-width: 560px) { .plans { grid-template-columns: 1fr; } }

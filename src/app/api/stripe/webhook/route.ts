@@ -1,7 +1,7 @@
 import type Stripe from "stripe";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { billingEnabled, stripe, syncSubscription } from "@/lib/billing";
+import { billingEnabled, recordSeasonPass, stripe, syncSubscription } from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -38,12 +38,16 @@ export async function POST(req: Request) {
             data: { stripeCustomerId: customer },
           });
         }
+        await recordSeasonPass(s);
         if (s.subscription) {
           const subId = typeof s.subscription === "string" ? s.subscription : s.subscription.id;
           await syncSubscription(await stripe().subscriptions.retrieve(subId));
         }
         break;
       }
+      case "checkout.session.async_payment_succeeded":
+        await recordSeasonPass(event.data.object as Stripe.Checkout.Session);
+        break;
       case "customer.subscription.created":
       case "customer.subscription.updated":
       case "customer.subscription.deleted":

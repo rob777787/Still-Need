@@ -66,9 +66,9 @@ async function main() {
 
   await db.preparer.update({ where: { id: p.id }, data: { trialEndsAt: new Date(Date.now() - 1000), stripeCustomerId: `cus_test_${stamp}` } });
   await page.goto(`${BASE}/dashboard`);
-  check(await page.getByText("Your trial has ended").isVisible(), "expired trial shows a banner");
+  check(await page.getByText("Your trial or plan has ended. Your files").isVisible(), "expired trial shows a banner");
   await addClient(page, "Expired");
-  check(await page.getByText("Your trial has ended. Subscribe").isVisible(), "expired trial cannot add clients");
+  check(await page.getByText("Your trial or plan has ended. Pick a plan").isVisible(), "expired trial cannot add clients");
   const client = await db.client.findFirstOrThrow({ where: { preparerId: p.id } });
   const tok = randomToken();
   await db.clientLink.create({ data: { clientId: client.id, tokenHash: sha256(tok), tokenEnc: encrypt(tok), sentAt: new Date(Date.now() - 10 * 86400_000) } });
@@ -91,7 +91,29 @@ async function main() {
   const cancelled = await db.preparer.findUniqueOrThrow({ where: { id: p.id } });
   check(cancelled.subscriptionStatus === "canceled", "cancelled subscription is recorded");
   await page.goto(`${BASE}/dashboard`);
-  check(await page.getByText("Your trial has ended").isVisible(), "cancelled account is limited again");
+  check(await page.getByText("Your trial or plan has ended. Your files").isVisible(), "cancelled account is limited again");
+
+  // Season pass: one payment, access until the end of the season, no renewal.
+  if (process.env.STRIPE_SEASON_PRICE_ID) {
+    await page.goto(`${BASE}/settings`);
+    check(await page.getByRole("button", { name: "Pay for the season" }).isVisible(), "settings offers the season pass next to monthly");
+  }
+  const until = new Date(Date.now() + 60 * 86400_000);
+  const session = (id: string, paid: boolean) => ({
+    id, type: "checkout.session.completed", object: "event", api_version: "2025-01-01", created: Math.floor(Date.now() / 1000), livemode: false, pending_webhooks: 0, request: null,
+    data: { object: { id: `cs_${id}`, object: "checkout.session", mode: "payment", customer: `cus_test_${stamp}`, client_reference_id: p.id, payment_status: paid ? "paid" : "unpaid", subscription: null, metadata: { kind: "season", until: until.toISOString() } } },
+  });
+  await webhook(session(`evt_unpaid_${stamp}`, false));
+  check(!(await db.preparer.findUniqueOrThrow({ where: { id: p.id } })).seasonPaidUntil, "an unpaid season checkout grants nothing");
+  await webhook(session(`evt_season_${stamp}`, true));
+  const season = await db.preparer.findUniqueOrThrow({ where: { id: p.id } });
+  check(season.seasonPaidUntil?.getTime() === until.getTime(), "a paid season pass is recorded with its end date");
+  await page.goto(`${BASE}/settings`);
+  check(await page.locator("[data-testid=season-active]").isVisible(), "settings shows the season pass");
+  check(/\/clients\/(?!new)/.test(await addClient(page, "Season")), "season pass holder can add clients");
+  await db.preparer.update({ where: { id: p.id }, data: { seasonPaidUntil: new Date(Date.now() - 1000) } });
+  await page.goto(`${BASE}/dashboard`);
+  check(await page.getByText("Your trial or plan has ended. Your files").isVisible(), "an ended season pass is limited again, files kept");
 
   await browser.close();
   await db.preparer.delete({ where: { id: p.id } });

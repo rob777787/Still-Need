@@ -251,3 +251,6 @@
 }
 .mk-who { margin-top: 6px; }
 .mk-doc.vendor { max-width: 860px; }
+.mk-season { margin: -6px 0 18px; padding: 10px 12px; background: var(--manila); border-radius: 6px; }
+.mk-season b { display: block; font-size: 1.05rem; }
+.mk-season span { font-size: .9rem; color: #5b4a1c; }

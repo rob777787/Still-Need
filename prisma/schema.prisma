@@ -19,6 +19,7 @@ model Preparer {
   stripeCustomerId   String?   @unique
   subscriptionId     String?
   subscriptionStatus String?
+  seasonPaidUntil    DateTime? // one-time season pass: full access until this moment
   currentPeriodEnd   DateTime?
   cancelAtPeriodEnd  Boolean   @default(false)
 

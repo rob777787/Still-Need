@@ -159,7 +159,7 @@ Any host that runs a Docker image works. These steps use Render because it also 
 Reminders run inside the app every 15 minutes. If your host sleeps idle apps, also add a cron job that calls
 `POST /api/cron/reminders` with `Authorization: Bearer $CRON_SECRET` hourly.
 
-Set `LEGAL_NAME` and `SUPPORT_EMAIL` so the Terms and Privacy pages name your business. Have a lawyer review those
+Set `LEGAL_NAME`, `SUPPORT_EMAIL`, `FOUNDER_NAME` and `LEGAL_CITY` so the footer, Terms, Privacy and vendor sheet name a real business and person. Set `STRIPE_SEASON_PRICE_ID` (a one-time price) to offer the season pass. Have a lawyer review those
 pages before you take payments: they are a solid starting point, not legal advice.
 
 ## Production

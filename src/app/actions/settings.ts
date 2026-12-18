@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { endOtherSessions, endSession, hashPassword, requirePreparer, verifyPassword } from "@/lib/auth";
-import { billingEnabled, stripe } from "@/lib/billing";
+import { accessFor, billingEnabled, seasonEnd, seasonOnSale, stripe } from "@/lib/billing";
 import { env } from "@/lib/env";
 import { storage } from "@/lib/storage";
 import { rateLimit, limits } from "@/lib/ratelimit";
@@ -79,6 +79,34 @@ export async function startCheckoutAction() {
     line_items: [{ price, quantity: 1 }],
     allow_promotion_codes: true,
     success_url: `${env.appUrl()}/settings?billing=success`,
+    cancel_url: `${env.appUrl()}/settings`,
+  });
+  redirect(session.url!);
+}
+
+/** One payment that covers the rest of the tax season. Doesn't renew. */
+export async function startSeasonCheckoutAction() {
+  const p = await requirePreparer();
+  const price = process.env.STRIPE_SEASON_PRICE_ID;
+  if (!seasonOnSale() || !price) redirect("/settings");
+  const access = accessFor(p);
+  if (access.kind === "subscribed") redirect("/settings"); // already paying monthly
+  const until = seasonEnd();
+  let customer = p.stripeCustomerId;
+  if (!customer) {
+    const c = await stripe().customers.create({ email: p.email, name: p.name, metadata: { preparerId: p.id } });
+    customer = c.id;
+    await db.preparer.update({ where: { id: p.id }, data: { stripeCustomerId: customer } });
+  }
+  const session = await stripe().checkout.sessions.create({
+    mode: "payment",
+    customer,
+    client_reference_id: p.id,
+    line_items: [{ price, quantity: 1 }],
+    metadata: { kind: "season", until: until.toISOString() },
+    invoice_creation: { enabled: true },
+    allow_promotion_codes: true,
+    success_url: `${env.appUrl()}/settings?billing=season`,
     cancel_url: `${env.appUrl()}/settings`,
   });
   redirect(session.url!);

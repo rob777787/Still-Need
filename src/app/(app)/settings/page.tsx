@@ -1,7 +1,7 @@
 import { requirePreparer } from "@/lib/auth";
-import { accessFor, billingEnabled, planLabel } from "@/lib/billing";
+import { accessFor, billingEnabled, fmtSeasonDate, planLabel, seasonEnd, seasonLabel, seasonOnSale } from "@/lib/billing";
 import { fmtDate } from "@/lib/format";
-import { beginTwoStepAction, openBillingPortalAction, startCheckoutAction } from "@/app/actions/settings";
+import { beginTwoStepAction, openBillingPortalAction, startCheckoutAction, startSeasonCheckoutAction } from "@/app/actions/settings";
 import { db } from "@/lib/db";
 import { ACTIVITY_TEXT } from "@/lib/activity";
 import { fmtDateTime } from "@/lib/format";
@@ -14,6 +14,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const p = await requirePreparer();
   const sp = await searchParams;
   const access = accessFor(p);
+  const sellSeason = seasonOnSale() && access.kind !== "subscribed" && access.kind !== "season";
+  const seasonUntil = fmtSeasonDate(seasonEnd());
   const security = await db.activityEvent.findMany({
     where: { preparerId: p.id, clientId: null },
     orderBy: { createdAt: "desc" },
@@ -28,11 +30,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <div className="card" id="billing">
           <h2>Plan</h2>
           {sp.billing === "success" && <div className="notice">Thanks. Your subscription is being set up and shows here within a minute.</div>}
+          {sp.billing === "season" && access.kind !== "season" && <div className="notice">Thanks. Your season pass is being set up and shows here within a minute.</div>}
           {access.kind === "trial" && (
-            <p>Free trial, {access.daysLeft} day{access.daysLeft === 1 ? "" : "s"} left. After that it&apos;s {planLabel()} for unlimited clients. Cancel any time.</p>
+            <p>Free trial, {access.daysLeft} day{access.daysLeft === 1 ? "" : "s"} left. After that it&apos;s {planLabel()}{sellSeason ? `, or ${seasonLabel()}` : ""}, for unlimited clients.</p>
           )}
           {access.kind === "expired" && (
             <p><b>Your trial has ended.</b> Your clients and files are still here and still downloadable. Subscribe for {planLabel()} to add clients, send links and send reminders again.</p>
+          )}
+          {access.kind === "season" && (
+            <p data-testid="season-active">
+              <b>Season pass, paid.</b> Full access through {fmtSeasonDate(access.until)}. It doesn&apos;t renew on its own. After that your files stay downloadable,
+              and you can buy next season&apos;s pass or go monthly.
+            </p>
           )}
           {access.kind === "subscribed" && (
             <p>
@@ -40,8 +49,22 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               {p.currentPeriodEnd && (p.cancelAtPeriodEnd ? ` Ends ${fmtDate(p.currentPeriodEnd)}.` : ` Renews ${fmtDate(p.currentPeriodEnd)}.`)}
             </p>
           )}
+          {sellSeason && (
+            <div className="plans">
+              <div className="plan">
+                <b>{seasonLabel()}</b>
+                <span>One payment covers you through {seasonUntil}. No renewal to remember.</span>
+                <form action={startSeasonCheckoutAction}><button className="btn">Pay for the season</button></form>
+              </div>
+              <div className="plan">
+                <b>{planLabel()}</b>
+                <span>Month to month. Cancel any time.</span>
+                <form action={startCheckoutAction}><button className="btn secondary">Subscribe monthly</button></form>
+              </div>
+            </div>
+          )}
           <div className="row">
-            {access.kind !== "subscribed" && (
+            {access.kind !== "subscribed" && access.kind !== "season" && !sellSeason && (
               <form action={startCheckoutAction}><button className="btn">Subscribe, {planLabel()}</button></form>
             )}
             {p.stripeCustomerId && (

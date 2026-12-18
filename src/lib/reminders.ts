@@ -9,14 +9,14 @@ import { logActivity } from "./activity";
 
 type ClientWithStuff = Prisma.ClientGetPayload<{
   include: {
-    preparer: { select: { id: true; name: true; trialEndsAt: true; emailVerifiedAt: true; subscriptionStatus: true; currentPeriodEnd: true; cancelAtPeriodEnd: true } };
+    preparer: { select: { id: true; name: true; trialEndsAt: true; emailVerifiedAt: true; subscriptionStatus: true; seasonPaidUntil: true; currentPeriodEnd: true; cancelAtPeriodEnd: true } };
     items: { include: { _count: { select: { files: true } } } };
     links: true;
   };
 }>;
 
 const include = {
-  preparer: { select: { id: true, name: true, trialEndsAt: true, emailVerifiedAt: true, subscriptionStatus: true, currentPeriodEnd: true, cancelAtPeriodEnd: true } },
+  preparer: { select: { id: true, name: true, trialEndsAt: true, emailVerifiedAt: true, subscriptionStatus: true, seasonPaidUntil: true, currentPeriodEnd: true, cancelAtPeriodEnd: true } },
   items: { include: { _count: { select: { files: true } } }, orderBy: { position: "asc" as const } },
   links: { where: { revokedAt: null }, orderBy: { createdAt: "desc" as const }, take: 1 },
 };

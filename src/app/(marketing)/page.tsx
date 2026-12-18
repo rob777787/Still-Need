@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { HeroForm } from "./HeroForm";
-import { planLabel, TRIAL_DAYS } from "@/lib/billing";
+import { planLabel, seasonEnabled, seasonLabel, TRIAL_DAYS } from "@/lib/billing";
 import { nextDeadline } from "@/lib/checklist";
 import { Stamp } from "@/app/components/Logo";
 
@@ -156,6 +156,12 @@ export default function Home() {
           </div>
           <div className="mk-price">
             <div className="mk-price-amt">{planLabel()}</div>
+            {seasonEnabled() && (
+              <div className="mk-season">
+                <b>or {seasonLabel()}</b>
+                <span>One payment covers you through April 30. It doesn&apos;t renew, so there&apos;s nothing to cancel.</span>
+              </div>
+            )}
             <ul>
               <li>Unlimited clients and uploads</li>
               <li>Automatic email reminders</li>

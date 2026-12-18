@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requirePreparer } from "@/lib/auth";
 import { logoutAction } from "@/app/actions/auth";
 import { env } from "@/lib/env";
-import { accessFor } from "@/lib/billing";
+import { accessFor, fmtSeasonDate } from "@/lib/billing";
 import { resendVerificationAction } from "@/app/actions/auth";
 import { Logo } from "@/app/components/Logo";
 import { NavLinks } from "./NavLinks";
@@ -36,8 +36,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {access.kind === "trial" && access.daysLeft <= 7 && (
         <div className="banner">Free trial: {access.daysLeft} day{access.daysLeft === 1 ? "" : "s"} left. <Link href="/settings#billing">Subscribe</Link></div>
       )}
+      {access.kind === "season" && access.daysLeft <= 14 && (
+        <div className="banner">Your season pass ends {fmtSeasonDate(access.until)}. <Link href="/settings#billing">See your options</Link></div>
+      )}
       {access.kind === "expired" && (
-        <div className="banner bad">Your trial has ended. Your files are safe and downloadable. <Link href="/settings#billing">Subscribe</Link> to add clients and send links.</div>
+        <div className="banner bad">Your trial or plan has ended. Your files are safe and downloadable. <Link href="/settings#billing">Pick a plan</Link> to add clients and send links.</div>
       )}
       <main className="wrap page">{children}</main>
     </>

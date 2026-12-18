@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LEGAL } from "../legal";
-import { planLabel, TRIAL_DAYS } from "@/lib/billing";
+import { planLabel, seasonEnabled, seasonLabel, TRIAL_DAYS } from "@/lib/billing";
 
 export const metadata = { title: "Terms" };
 
@@ -52,6 +52,13 @@ export default function Terms() {
         files, but you can&apos;t add clients, send links or send reminders. We will give at least 30 days&apos; notice before changing
         the price.
       </p>
+      {seasonEnabled() && (
+        <p>
+          You can instead buy a season pass for {seasonLabel().replace(/ for the season$/, "")}, a single payment that gives full access until
+          April 30 at 11:59 PM Pacific time of the tax season it was bought for. It does not renew and is not refunded for unused time.
+          When it ends, the same rules as a stopped payment apply: your files stay downloadable.
+        </p>
+      )}
 
       <h2>Ending your account</h2>
       <p>

@@ -63,7 +63,7 @@ export const currentPreparer = cache(async () => {
     where: { tokenHash: sha256(token) },
     include: {
       preparer: {
-        select: { id: true, email: true, name: true, trialEndsAt: true, subscriptionStatus: true, currentPeriodEnd: true, cancelAtPeriodEnd: true, stripeCustomerId: true, emailVerifiedAt: true, totpEnabledAt: true, retentionMonths: true, notifyUploads: true },
+        select: { id: true, email: true, name: true, trialEndsAt: true, subscriptionStatus: true, seasonPaidUntil: true, currentPeriodEnd: true, cancelAtPeriodEnd: true, stripeCustomerId: true, emailVerifiedAt: true, totpEnabledAt: true, retentionMonths: true, notifyUploads: true },
       },
     },
   });
