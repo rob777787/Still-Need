@@ -19,7 +19,10 @@ export default function Security() {
     <article className="mk-doc mk-sec-doc">
       <div className="spread no-print-gap">
         <p className="muted" style={{ margin: 0 }}>Last updated {LEGAL.updated}</p>
-        <PrintButton />
+        <div className="row no-print">
+          <Link href="/security/vendor-sheet" className="mk-btn mk-btn-sm">One-page vendor sheet</Link>
+          <PrintButton />
+        </div>
       </div>
       <h1>Security and data handling</h1>
       <p className="mk-lead">
@@ -122,7 +125,7 @@ export default function Security() {
         <li>Turn on two-step login in <Link href="/settings">Settings</Link>. The Safeguards Rule requires multi-factor authentication for anyone accessing customer information.</li>
         <li>Send each link only to that client, and revoke a link if it was sent to the wrong person.</li>
         <li>Pick a file retention period that matches your own records policy.</li>
-        <li>Add Still Need to the list of service providers in your written information security plan (WISP).</li>
+        <li>Add Still Need to the list of service providers in your written information security plan (WISP). The <Link href="/security/vendor-sheet">one-page vendor sheet</Link> is made for that.</li>
       </ul>
 
       <h2>Reporting a security problem</h2>

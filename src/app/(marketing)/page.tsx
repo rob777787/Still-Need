@@ -28,9 +28,13 @@ export default function Home() {
             </p>
             <div className="mk-cta">
               <Link href="/signup" className="mk-btn">Start your free trial</Link>
-              <a href="#how" className="mk-btn mk-btn-quiet">See how it works</a>
+              <Link href="/demo" className="mk-btn mk-btn-quiet">Try it, no signup</Link>
             </div>
             <p className="mk-fine">{TRIAL_DAYS} days free. No card. Set up in about two minutes.</p>
+            <p className="mk-alongside">
+              <b>Keep your tax software.</b> Still Need works next to Drake, ProSeries, TaxAct, Lacerte or whatever you file with. It only
+              collects the documents they&apos;re waiting on.
+            </p>
           </div>
           <HeroForm />
         </div>
@@ -60,15 +64,20 @@ export default function Home() {
             <div className="mk-col">
               <h3>With Still Need</h3>
               <ol className="timeline">
-                <li><small>Feb 3</small><p>You send Maria her link. It takes ten seconds.</p></li>
-                <li><small>Feb 6</small><p>Still Need sends her a friendly reminder. You don&apos;t lift a finger.</p></li>
+                <li><small>Feb 3</small><p>You tap &ldquo;Copy text&rdquo; and paste Maria&apos;s link into a text from your own phone. Ten seconds.</p></li>
+                <li><small>Feb 6</small><p>Still Need emails her a friendly reminder. You don&apos;t lift a finger.</p></li>
                 <li className="hit"><small>Feb 7</small><p>She photographs her 1099-INT from the couch.</p><Stamp date="FEB 7, 2027" /></li>
                 <li className="hit"><small>Feb 7</small><p>Then her driver&apos;s license.</p><Stamp date="FEB 7, 2027" /></li>
                 <li><small>Feb 7</small><p>Her folder is complete, so the reminders stop. You get one email saying so.</p></li>
               </ol>
-              <p className="mk-caption">One link, four days, nothing to chase.</p>
+              <p className="mk-caption">One link, four days, nothing to chase. <Link href="/demo"><b>Try it yourself</b></Link></p>
             </div>
           </div>
+          <p className="mk-why">
+            <b>Why a text from you, then email from us?</b> Clients answer texts from a number they know, so the first link comes from
+            your phone. The follow-ups are email, so they keep going on their own without you remembering, and stop the moment the
+            folder is full. You can also email the first link straight from Still Need.
+          </p>
         </div>
       </section>
 
@@ -133,7 +142,7 @@ export default function Home() {
           </div>
           <p className="mk-note">
             Still Need collects documents and nothing else. It doesn&apos;t prepare or file returns, and it never reads your clients&apos; files.{" "}
-            <Link href="/security"><b>Read the full security details</b></Link>, written so you can print them for your Safeguards Rule records.
+            <Link href="/security"><b>Read the full security details</b></Link>, or print the <Link href="/security/vendor-sheet"><b>one-page vendor sheet</b></Link> for your security plan.
           </p>
         </div>
       </section>

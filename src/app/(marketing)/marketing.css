@@ -7,7 +7,7 @@
 .mk-nav { margin-left: auto; display: flex; gap: 24px; align-items: center; font-size: .95rem; font-weight: 600; }
 .mk-nav a { color: var(--ink); text-decoration: none; }
 .mk-nav a:hover { text-decoration: underline; }
-@media (max-width: 760px) { .mk-nav { gap: 14px; } .mk-nav a:not(.mk-btn):not([href="/login"]) { display: none; } }
+@media (max-width: 760px) { .mk-nav { gap: 14px; } .mk-nav a:not(.mk-btn):not([href="/login"]):not([href="/demo"]) { display: none; } }
 
 .mk-btn { display: inline-flex; align-items: center; padding: 14px 24px; border-radius: 6px; background: var(--ink); color: #fff !important; font-weight: 700; text-decoration: none !important; border: 2px solid var(--ink); transition: background .12s, transform .12s; }
 .mk-btn:hover { background: #2a3c6e; }
@@ -165,3 +165,89 @@
   .sec-summary { break-inside: avoid; }
   a { color: inherit; }
 }
+
+/* ---------- /demo ---------- */
+.demo-intro { padding: 64px 0 24px; }
+.demo-intro h1 { font-size: clamp(2.6rem, 6vw, 4.6rem); font-stretch: 74%; line-height: .95; font-weight: 850; letter-spacing: -0.02em; margin-bottom: 18px; }
+.demo-intro .mk-lede { max-width: 40em; }
+.demo-safe { display: inline-flex; gap: 8px; align-items: center; background: var(--stamp-bg); color: var(--stamp); font-weight: 600; font-size: .92rem; padding: 7px 12px; border-radius: 6px; margin: 8px 0 0; }
+.demo { padding: 28px 0 96px; }
+.demo-in { display: grid; grid-template-columns: 360px 1fr; gap: 56px; align-items: start; }
+.demo-label { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.demo-label b { font-family: var(--display); font-stretch: 85%; font-size: 1.15rem; }
+.demo-label span { color: var(--ink-3); font-size: .9rem; }
+.demo-phone { width: 360px; border: 12px solid #121a33; border-radius: 44px; overflow: hidden; box-shadow: 0 30px 50px -28px rgba(29,43,83,.6); background: var(--desk); }
+.demo-screen { height: 700px; overflow-y: auto; font-size: 15px; }
+.demo-screen .letterhead { margin: 0; padding: 26px 18px 14px; }
+.demo-page { padding: 14px 12px 28px; }
+.demo-page .demo-hi { font-size: 1.9rem; margin-bottom: 4px; }
+.demo-page .from { font-size: .95rem; margin-bottom: 14px; }
+.demo-page .citem { padding: 14px; }
+.demo-page .citem h2 { font-size: 1.12rem; }
+.demo-page .cbtn { min-height: 48px; font-size: .95rem; }
+.demo-up { font-size: .9rem; margin-top: 6px; }
+.demo-sub { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: .9rem; }
+.demo-sub .linkbtn { color: var(--ink-2); }
+.demo-desk { position: sticky; top: 90px; }
+.demo-folder { margin-top: 28px; }
+.demo-fname { font-size: 2rem; margin: 0 0 4px; }
+.demo-items { margin-top: 16px; }
+.demo-items .item { transition: background .6s; }
+.demo-flash { background: #eef6f1; }
+.demo-log { margin-top: 16px; }
+.demo-log h3 { margin: 0; font-size: 1.05rem; }
+.demo-log ul { list-style: none; padding: 0; margin: 12px 0 14px; font-size: .95rem; }
+.demo-log li { padding: 6px 0; border-bottom: 1px dashed var(--rule); display: flex; gap: 12px; }
+.demo-log li small { color: var(--ink-3); min-width: 62px; font-variant-numeric: tabular-nums; }
+.demo-log li.good { color: var(--stamp); font-weight: 700; }
+.demo-log li.flag { color: var(--amber); }
+.demo-empty { margin: 12px 0 14px; }
+.demo-toast { margin-top: 16px; background: var(--ink); color: #fff; padding: 14px 16px; border-radius: 8px; font-weight: 600; animation: toast-in .3s ease-out; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .demo-toast { animation: none; } }
+@media (max-width: 960px) {
+  .demo-in { grid-template-columns: 1fr; gap: 40px; }
+  .demo-col:first-child { justify-self: center; }
+  .demo-desk { position: static; }
+}
+@media (max-width: 420px) {
+  .demo-phone { width: auto; border: 0; border-radius: 0; box-shadow: none; margin: 0 -28px; }
+  .demo-screen { height: auto; }
+}
+.demo-toast { position: fixed; right: 24px; bottom: 24px; z-index: 20; max-width: 360px; box-shadow: 0 16px 30px -14px rgba(29,43,83,.6); margin: 0; }
+.demo-mini { display: none; }
+@media (max-width: 960px) {
+  .demo-mini { display: flex; gap: 10px; align-items: center; position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; background: var(--paper); border-top: 1px solid var(--rule); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); font-size: .88rem; box-shadow: 0 -8px 20px -14px rgba(29,43,83,.4); }
+  .demo-mini span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .demo-toast { left: 16px; right: 16px; bottom: 64px; max-width: none; }
+}
+.mk-nav a { white-space: nowrap; }
+@media (max-width: 420px) { .mk-nav { gap: 12px; font-size: .86rem; } .mk-nav .mk-btn-sm { padding: 7px 10px; } .mk-top-in .logo { font-size: 1.05rem; } }
+.mk-alongside { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--rule); font-size: .98rem; color: var(--ink-2) !important; max-width: 32em; }
+.mk-alongside b { color: var(--ink); }
+.mk-why { margin: 56px 0 0; max-width: 46em; padding: 18px 22px; background: var(--desk); border-left: 4px solid var(--ink); border-radius: 0 8px 8px 0; }
+.mk-why b { color: var(--ink); }
+
+/* ---------- vendor sheet ---------- */
+.vendor h1 { font-size: 2rem; margin: 22px 0 6px; }
+.vendor-sub { margin-bottom: 20px; }
+.vendor-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.vendor-table th, .vendor-table td { text-align: left; vertical-align: top; padding: 9px 10px; border-top: 1px solid var(--rule); }
+.vendor-table th { width: 26%; font-weight: 700; color: var(--ink); }
+.vendor-table td { color: var(--ink-2); }
+.vendor-review { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 24px; margin-top: 32px; }
+.vendor-review div { border-bottom: 1px solid var(--ink); height: 40px; position: relative; }
+.vendor-review span { position: absolute; bottom: -22px; font-size: .8rem; color: var(--ink-3); }
+.vendor-foot { margin-top: 40px; font-size: .85rem; }
+@media print {
+  .mk .vendor { font-size: 8.8pt; line-height: 1.4; }
+  .vendor h1 { font-size: 15pt; margin-top: 0; }
+  .vendor-sub { margin-bottom: 10px; }
+  .vendor-table { font-size: 8.8pt; }
+  .vendor-table th, .vendor-table td { padding: 4px 6px; }
+  .vendor-review { margin-top: 20px; }
+  .vendor-foot { margin-top: 30px; }
+  @page { margin: 12mm; }
+}
+.mk-who { margin-top: 6px; }
+.mk-doc.vendor { max-width: 860px; }

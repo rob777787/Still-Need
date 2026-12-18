@@ -135,6 +135,20 @@ async function main() {
   await sec.goto(`${BASE}/security`);
   check(await sec.getByRole("heading", { name: "Security and data handling" }).isVisible(), "security page is public");
 
+  // The public demo works without an account and never calls the server.
+  const demo = await (await browser.newContext()).newPage();
+  const posts: string[] = [];
+  demo.on("request", (r) => { if (r.method() !== "GET") posts.push(r.url()); });
+  await demo.goto(`${BASE}/demo`);
+  for (const label of ["1099-INT", "1098 mortgage interest"]) {
+    await demo.locator(`[data-testid=demo-citem][data-label='${label}'] [data-testid=demo-sample]`).click();
+    await demo.locator(`[data-testid=demo-row][data-label='${label}'][data-state=received]`).waitFor();
+  }
+  await demo.locator("[data-testid=demo-citem][data-label='Photo ID'] input[capture]").setInputFiles({ name: "my-id.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not really a photo") });
+  await demo.locator("[data-testid=demo-done]").waitFor();
+  check((await demo.locator("[data-testid=demo-status]").innerText()).includes("Complete") && (await demo.locator("[data-testid=demo-row][data-label='Photo ID']").innerText()).includes("my-id.jpg"), "demo: client sends documents and the preparer's folder completes");
+  check(posts.length === 0, `demo: nothing is sent to the server (${posts.length} requests)`);
+
   await browser.close();
   console.log(failures ? `\n${failures} check(s) failed.` : "\nAll bulk checks passed.");
   process.exit(failures ? 1 : 0);
