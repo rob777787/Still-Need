@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { resolveToken } from "@/lib/links";
 import { rateLimit, limits } from "@/lib/ratelimit";
 import { ipFromHeaders, isPlainHttp } from "@/lib/request";
-import { ACCEPTED_TYPES_TEXT, cleanFileName, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, sniff } from "@/lib/filetype";
+import { cleanFileName, MAX_UPLOAD_BYTES, sniff } from "@/lib/filetype";
 import { newStorageKey, storage } from "@/lib/storage";
 import { sha256 } from "@/lib/crypto";
 import { logActivity } from "@/lib/activity";
@@ -34,7 +34,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
 
   const len = Number(req.headers.get("content-length"));
   if (!len) return json(411, { error: "Upload failed. Please try again." });
-  if (len > MAX_UPLOAD_BYTES + 64 * 1024) return json(413, { error: `That file is too big. The limit is ${MAX_UPLOAD_MB} MB.` });
+  if (len > MAX_UPLOAD_BYTES + 64 * 1024) return json(413, { error: "That file is too big. The limit is 15 MB." });
 
   let form: FormData;
   try {
@@ -47,14 +47,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   if (typeof itemId !== "string" || !(file instanceof File)) return json(400, { error: "Upload failed. Please try again." });
 
   const item = await db.item.findFirst({ where: { id: itemId, clientId: link.clientId } });
-  if (!item || item.override === "NOT_NEEDED") return json(404, { error: "That isn't on your list." });
+  if (!item || item.override === "NOT_NEEDED") return json(404, { error: "That document isn't on your list." });
 
   if (file.size === 0) return json(400, { error: "That file is empty." });
-  if (file.size > MAX_UPLOAD_BYTES) return json(413, { error: `That file is too big. The limit is ${MAX_UPLOAD_MB} MB.` });
+  if (file.size > MAX_UPLOAD_BYTES) return json(413, { error: "That file is too big. The limit is 15 MB." });
 
   const buf = Buffer.from(await file.arrayBuffer());
-  const type = sniff(buf, file.name); // decided by the bytes, not the name or the browser's claim
-  if (!type) return json(415, { error: `That file type isn't accepted. ${ACCEPTED_TYPES_TEXT}` });
+  const type = sniff(buf); // decided by the bytes, not the name or the browser's claim
+  if (!type) return json(415, { error: "That file type isn't accepted. Send a photo (JPEG, PNG, HEIC) or a PDF." });
 
   const key = newStorageKey();
   try {

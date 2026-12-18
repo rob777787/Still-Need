@@ -1,7 +1,6 @@
 import type { Client, Preparer } from "@prisma/client";
 import { db } from "./db";
-import { activeLink, issueLink, linkUrl, requestEmail, tokenOf } from "./links";
-import { MISSING_WHERE } from "./status";
+import { activeLink, issueLink, linkUrl, tokenOf } from "./links";
 import { sendEmail } from "./email";
 import { logActivity } from "./activity";
 
@@ -38,17 +37,16 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
-type Col = "first" | "last" | "full" | "email" | "mobile" | "project";
+type Col = "first" | "last" | "full" | "email" | "mobile";
 const HEADERS: Record<Col, RegExp> = {
   first: /^(first|first ?name|given ?name|fname)$/,
   last: /^(last|last ?name|surname|family ?name|lname)$/,
-  full: /^(name|full ?name|client|client ?name|contact|contact ?name)$/,
+  full: /^(name|full ?name|client|client ?name|taxpayer|taxpayer ?name)$/,
   email: /^(e-?mail|e-?mail ?address|email ?1|primary ?email)$/,
   mobile: /^(mobile|cell|cell ?phone|mobile ?phone|phone|phone ?number|mobile ?number|telephone)$/,
-  project: /^(project|project ?name|business|business ?name|company|company ?name|website)$/,
 };
 
-export type ImportRow = { line: number; firstName: string; lastName: string; email: string; mobile: string; project: string };
+export type ImportRow = { line: number; firstName: string; lastName: string; email: string; mobile: string };
 export type ImportProblem = { line: number; text: string; reason: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -86,12 +84,12 @@ export function rowsToClients(rows: string[][]): { ok: ImportRow[]; problems: Im
     if (email && (!EMAIL.test(email) || email.length > 254)) return problems.push({ line, text, reason: "Email doesn't look right" });
     if (mobile && !PHONE.test(mobile)) return problems.push({ line, text, reason: "Mobile number doesn't look right" });
     if (!email && !mobile) return problems.push({ line, text, reason: "No email or mobile" });
-    ok.push({ line, firstName: first, lastName: last, email, mobile, project: get(r, "project").slice(0, 120) });
+    ok.push({ line, firstName: first, lastName: last, email, mobile });
   });
   return { ok, problems };
 }
 
-/** Same person: matching email, or matching name when there's no email. */
+/** Same person in the same tax year: matching email, or matching name when there's no email. */
 export function sameClientKey(c: { firstName: string; lastName: string; email: string | null }) {
   return c.email ? `e:${c.email.toLowerCase()}` : `n:${c.firstName.toLowerCase()}|${c.lastName.toLowerCase()}`;
 }
@@ -107,10 +105,20 @@ export async function emailClientLink(p: Pick<Preparer, "id" | "name">, client: 
     link = (await issueLink(client.id)).link;
     await logActivity({ preparerId: p.id, clientId: client.id, kind: "LINK_CREATED", actor: "preparer" });
   }
-  const items = await db.item.findMany({ where: { clientId: client.id, ...MISSING_WHERE }, orderBy: { position: "asc" } });
+  const items = await db.item.findMany({ where: { clientId: client.id, override: null, files: { none: {} } }, orderBy: { position: "asc" } });
   if (items.length === 0) return { ok: false, reason: "Nothing missing" };
   try {
-    await sendEmail({ to: client.email, preparerId: p.id, ...requestEmail(p.name, client, items.map((i) => i.label), linkUrl(tokenOf(link))) });
+    await sendEmail({
+      to: client.email,
+      preparerId: p.id,
+      subject: `${p.name}: documents needed for your ${client.taxYear} taxes`,
+      text:
+        `Hi ${client.firstName},\n\n` +
+        `To get started on your ${client.taxYear} taxes, ${p.name} needs these documents:\n\n` +
+        items.map((i) => `  - ${i.label}`).join("\n") +
+        `\n\nOpen this private link on your phone and take a photo of each one. No account or password needed:\n` +
+        `${linkUrl(tokenOf(link))}\n\nThe link is just for you, so please don't forward it.\n`,
+    });
   } catch {
     return { ok: false, reason: "The email could not be sent" };
   }
@@ -119,14 +127,15 @@ export async function emailClientLink(p: Pick<Preparer, "id" | "name">, client: 
   return { ok: true };
 }
 
-/** Active clients who have an email, still owe something, and have never been sent a link. */
-export async function unsentClients(preparerId: string) {
+/** Clients in a year who have an email, still owe something, and have never been sent a link. */
+export async function unsentClients(preparerId: string, taxYear: number) {
   return db.client.findMany({
     where: {
       preparerId,
+      taxYear,
       archivedAt: null,
       email: { not: null },
-      items: { some: MISSING_WHERE },
+      items: { some: { override: null, files: { none: {} } } },
       links: { none: { revokedAt: null, sentAt: { not: null } } },
     },
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }],

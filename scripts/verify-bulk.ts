@@ -1,5 +1,5 @@
 /**
- * Checks spreadsheet import, "email everyone their link", upload file types, password change and the security page.
+ * Checks spreadsheet import, "email everyone their link", and copying clients into a new tax year.
  *   npm run test:bulk   (against a running app, like test:e2e)
  */
 try {
@@ -9,7 +9,7 @@ try {
 import { chromium } from "playwright";
 import { db } from "../src/lib/db";
 import { parseCsv, rowsToClients } from "../src/lib/bulk";
-import { sniff, cleanFileName } from "../src/lib/filetype";
+import { defaultTaxYear } from "../src/lib/checklist";
 
 const BASE = process.env.APP_URL ?? "http://localhost:3000";
 const stamp = Date.now();
@@ -27,16 +27,6 @@ async function main() {
   check(parsed.problems.length === 1 && parsed.problems[0].line === 4, "flags a row with no email or mobile, with its row number");
   check(!!rowsToClients(parseCsv("foo,bar\n1,2\n")).error, "refuses a file without recognizable column names");
   check(rowsToClients(parseCsv("First name\tLast name\tEmail\nAna\tRuiz\tana@example.com\n")).ok.length === 1, "reads tab-separated rows pasted from a spreadsheet");
-  check(rowsToClients(parseCsv("Name,Email,Business\nAna Ruiz,ana@example.com,Ruiz Dental\n")).ok[0]?.project === "Ruiz Dental", "reads a Business column as the project");
-
-  // Upload types are decided by content.
-  const b = (x: string) => Buffer.from(x, "latin1");
-  check(sniff(b("GIF89a....."))?.ext === "gif" && sniff(b("RIFF\x00\x00\x00\x00WEBPVP8 "))?.ext === "webp", "accepts GIF and WebP");
-  check(sniff(b('<svg xmlns="http://www.w3.org/2000/svg"></svg>'))?.mime === "image/svg+xml" && sniff(b("<html><svg></svg></html>")) === null, "accepts a real SVG, refuses HTML that merely contains one");
-  check(sniff(b("%!PS-Adobe-3.0 EPSF-3.0"))?.ext === "eps" && sniff(b("8BPS\x00\x01"))?.ext === "psd" && sniff(b("%PDF-1.6"), "logo.ai")?.ext === "ai", "accepts EPS, PSD and Illustrator files");
-  check(sniff(b("PK\x03\x04...."), "brief.docx")?.ext === "docx" && sniff(b("PK\x03\x04...."), "assets.zip")?.ext === "zip", "accepts Word files and ZIPs");
-  check(sniff(b("MZ\x90\x00")) === null && sniff(b("#!/bin/sh")) === null, "refuses programs and scripts");
-  check(cleanFileName("logo.png", "svg") === "logo.png.svg" && cleanFileName("Logo Final.SVG", "svg") === "Logo Final.SVG", "a file's name always ends in its real type");
 
   const browser = await chromium.launch({ channel: process.env.PW_CHANNEL ?? "chrome" });
   const page = await (await browser.newContext()).newPage();
@@ -51,9 +41,10 @@ async function main() {
   await db.preparer.update({ where: { id: p.id }, data: { emailVerifiedAt: new Date() } });
 
   // Import through the page.
+  const year = defaultTaxYear();
   const csv = [
-    "First name,Last name,Email,Mobile,Project",
-    `Ana,Ruiz,ana-${stamp}@example.com,,Ruiz Dental site`,
+    "First name,Last name,Email,Mobile",
+    `Ana,Ruiz,ana-${stamp}@example.com,`,
     `Ben,Okafor,ben-${stamp}@example.com,(555) 010-1000`,
     "Cy,Text,,555 010 2000",
     "Bad,Email,not-an-email,",
@@ -68,9 +59,7 @@ async function main() {
   check(result.includes("Email doesn't look right"), "import lists the bad row and why");
   check(result.includes("1 was already"), "import skips a repeated client");
   const imported = await db.client.findMany({ where: { preparerId: p.id }, include: { items: true } });
-  check(imported.length === 3 && imported.every((c) => c.items.length === 5), "each imported client gets the starting list");
-  check(imported.find((c) => c.firstName === "Ana")?.project === "Ruiz Dental site", "the Project column is imported");
-  check(imported.every((c) => c.items.find((i) => i.label === "About us text")?.kind === "TEXT" && c.items.find((i) => i.label === "Logo files")?.kind === "FILE"), "starter items get the right kind (typed or files)");
+  check(imported.length === 3 && imported.every((c) => c.items.length === 5 && c.taxYear === year), "each imported client gets the starting list and tax year");
 
   // Importing the same file again adds nobody.
   await page.goto(`${BASE}/clients/import`);
@@ -92,12 +81,27 @@ async function main() {
   await page.click("button:has-text('Yes, send them')");
   await page.locator("[data-testid=send-all-result]").waitFor();
   check((await page.locator("[data-testid=send-all-result]").innerText()).includes("Emailed 2 clients"), "bulk send emails both");
-  const mails = await db.outboundEmail.findMany({ where: { preparerId: p.id, subject: { contains: "what I need from you" } } });
+  const mails = await db.outboundEmail.findMany({ where: { preparerId: p.id, subject: { contains: "documents needed" } } });
   check(mails.length === 2 && mails.every((m) => /\/c\/[A-Za-z0-9_-]{40,}/.test(m.text)), "each email carries its own private link");
   const links = await db.clientLink.findMany({ where: { client: { preparerId: p.id }, revokedAt: null } });
   check(links.length === 2 && links.every((l) => l.sentAt), "links are created and marked sent, which starts reminders");
   await page.goto(`${BASE}/dashboard`);
   check(!(await page.getByText("haven't been sent a link").isVisible()), "after sending, nobody is left to send to");
+
+  // Copy into a new tax year.
+  await db.client.create({
+    data: { preparerId: p.id, firstName: "Old", lastName: "Year", email: `old-${stamp}@example.com`, taxYear: year - 1, items: { create: [{ label: "W-2", position: 0 }, { label: "K-1", position: 1 }, { label: "1099-B", position: 2, override: "NOT_NEEDED" }] } },
+  });
+  await page.goto(`${BASE}/dashboard?year=${year - 1}`);
+  await page.click(`button:has-text('Copy to ${year}')`);
+  await page.getByText(`Copied 1 client into ${year}`).waitFor();
+  const copy = await db.client.findFirst({ where: { preparerId: p.id, taxYear: year, firstName: "Old" }, include: { items: { orderBy: { position: "asc" } }, files: true, links: true } });
+  check(!!copy && copy.items.map((i) => i.label).join() === "W-2,K-1", "copy keeps last year's list, minus items marked not needed");
+  check(!!copy && copy.files.length === 0 && copy.links.length === 0, "copy starts with no files and no link");
+  await page.goto(`${BASE}/dashboard?year=${year - 1}`);
+  await page.click(`button:has-text('Copy to ${year}')`);
+  await page.getByText("Copied 0 clients").waitFor();
+  check((await db.client.count({ where: { preparerId: p.id, taxYear: year, firstName: "Old" } })) === 1, "copying twice doesn't double anyone");
 
   // Another preparer never sees these.
   const other = await (await browser.newContext()).newPage();

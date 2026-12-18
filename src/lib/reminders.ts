@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { sendEmail } from "./email";
-import { linkUrl, projectName, tokenOf } from "./links";
+import { linkUrl, tokenOf } from "./links";
 import { itemState } from "./status";
 import { MAX_AUTO_REMINDERS } from "./checklist";
 import { accessFor } from "./billing";
@@ -27,16 +27,15 @@ export function missingItems(c: ClientWithStuff) {
 
 function reminderEmail(c: ClientWithStuff, token: string, missing: string[]) {
   const url = linkUrl(token);
-  const what = projectName(c);
   return {
     to: c.email!,
     preparerId: c.preparerId,
-    subject: `Reminder: ${c.preparer.name} still needs ${missing.length} thing${missing.length === 1 ? "" : "s"} for ${what}`,
+    subject: `Reminder: ${c.preparer.name} still needs ${missing.length} document${missing.length === 1 ? "" : "s"} for ${c.taxYear}`,
     text:
       `Hi ${c.firstName},\n\n` +
-      `${c.preparer.name} is still waiting on these for ${what}:\n\n` +
+      `${c.preparer.name} is still waiting on these documents for your ${c.taxYear} taxes:\n\n` +
       missing.map((m) => `  - ${m}`).join("\n") +
-      `\n\nYou can upload files or type your answers here. No account needed:\n${url}\n\n` +
+      `\n\nYou can take a photo or upload a file here. No account needed:\n${url}\n\n` +
       `If you don't have one of these, open the link and tap "I don't have this".\n\n` +
       `This is reminder ${"{n}"} and goes out until your list is done.\n`,
   };

@@ -7,6 +7,7 @@ import { hash } from "@node-rs/argon2";
 import { PrismaClient } from "@prisma/client";
 import { encrypt, randomToken, sha256 } from "../src/lib/crypto";
 import { newStorageKey, storage } from "../src/lib/storage";
+import { defaultTaxYear } from "../src/lib/checklist";
 
 const db = new PrismaClient();
 
@@ -15,7 +16,7 @@ export const DEMO_PASSWORD = "stillneed-demo";
 
 /** A tiny valid one-page PDF so the seeded "received" files open. */
 function samplePdf(title: string): Buffer {
-  const text = `BT /F1 18 Tf 72 720 Td (${title}) Tj 0 -28 Td /F1 11 Tf (Sample file created by the Still Need seed script. Not a real file.) Tj ET`;
+  const text = `BT /F1 18 Tf 72 720 Td (${title}) Tj 0 -28 Td /F1 11 Tf (Sample file created by the Still Need seed script. Not a real document.) Tj ET`;
   const objs = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -55,48 +56,37 @@ async function main() {
   }
   const day = 86400_000;
   const now = Date.now();
-  const year = new Date().getFullYear();
+  const year = defaultTaxYear();
 
   const p = await db.preparer.create({
-    data: { email: DEMO_EMAIL, name: "Sam Okafor, Northside Studio", passwordHash: await hash(DEMO_PASSWORD), trialEndsAt: new Date(Date.now() + 14 * 86400_000), emailVerifiedAt: new Date() },
+    data: { email: DEMO_EMAIL, name: "Dana Reyes, EA", passwordHash: await hash(DEMO_PASSWORD), trialEndsAt: new Date(Date.now() + 14 * 86400_000), emailVerifiedAt: new Date() },
   });
 
-  // Client 1: live link, logo received, About text answered, two things still missing.
-  const rosa = await db.client.create({
+  // Client 1: live link, W-2 received, two items still missing.
+  const maria = await db.client.create({
     data: {
-      preparerId: p.id, firstName: "Rosa", lastName: "Martinez", email: "rosa@example.com", mobile: "(555) 010-2244", taxYear: year,
-      project: "Rosa's Bakery website", dueDate: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 12, 12)),
-      items: {
-        create: [
-          { label: "Logo files", kind: "FILE", position: 0 },
-          {
-            label: "About us text", kind: "TEXT", position: 1, answeredAt: new Date(now - 6 * 3600_000),
-            answer: "We opened on Main Street in 2009 with one oven and my grandmother's recipes. Everything is still baked by hand every morning, and our sourdough starter is older than the shop.",
-          },
-          { label: "Photos of your business, team or products", kind: "FILE", position: 2 },
-          { label: "Contact details and opening hours", kind: "TEXT", position: 3 },
-        ],
-      },
+      preparerId: p.id, firstName: "Maria", lastName: "Lopez", email: "maria.lopez@example.com", mobile: "(555) 010-2244", taxYear: year,
+      items: { create: [{ label: "W-2", position: 0 }, { label: "1099-INT", position: 1 }, { label: "Photo ID", position: 2 }] },
     },
     include: { items: true },
   });
   const token = randomToken(32);
   await db.clientLink.create({
-    data: { clientId: rosa.id, tokenHash: sha256(token), tokenEnc: encrypt(token), sentAt: new Date(now - 1 * day), createdAt: new Date(now - 1 * day) },
+    data: { clientId: maria.id, tokenHash: sha256(token), tokenEnc: encrypt(token), sentAt: new Date(now - 1 * day), createdAt: new Date(now - 1 * day) },
   });
-  const logo = rosa.items.find((i) => i.label === "Logo files")!;
-  await addFile(p.id, rosa.id, logo.id, "rosas-bakery-logo.pdf", "Logo (sample) - Rosa's Bakery", new Date(now - 20 * 3600_000));
+  const w2 = maria.items.find((i) => i.label === "W-2")!;
+  await addFile(p.id, maria.id, w2.id, "W2-Acme-Corp.pdf", "W-2 (sample) - Acme Corp", new Date(now - 20 * 3600_000));
 
   // Client 2: complete.
   const james = await db.client.create({
     data: {
-      preparerId: p.id, firstName: "James", lastName: "Carter", email: "james@example.com", taxYear: year, project: "Carter Plumbing site",
+      preparerId: p.id, firstName: "James", lastName: "Carter", email: "james.carter@example.com", taxYear: year,
       items: {
         create: [
-          { label: "Logo files", kind: "FILE", position: 0 },
-          { label: "Services or products, with prices", kind: "TEXT", position: 1, answeredAt: new Date(now - 5 * day), answer: "Leak repair - from $95\nWater heater install - from $1,200\nDrain cleaning - $140\n24/7 emergency call-out - $180" },
-          { label: "Headshot for the About page", kind: "FILE", position: 2, override: "IN_PERSON" },
-          { label: "Customer reviews or testimonials", kind: "TEXT", position: 3, override: "NOT_NEEDED" },
+          { label: "W-2", position: 0 },
+          { label: "1099-DIV", position: 1 },
+          { label: "Prior-year return", position: 2, override: "IN_PERSON" },
+          { label: "1098 mortgage interest", position: 3, override: "NOT_NEEDED" },
         ],
       },
     },
@@ -109,15 +99,17 @@ async function main() {
   await db.reminder.create({
     data: { clientId: james.id, linkId: jlink.id, sequence: 1, kind: "AUTO", status: "SENT", createdAt: new Date(now - 6 * day), sentAt: new Date(now - 6 * day) },
   });
-  const jlogo = james.items.find((i) => i.label === "Logo files")!;
-  await addFile(p.id, james.id, jlogo.id, "carter-logo-color.pdf", "Logo (sample) - Carter Plumbing, color", new Date(now - 8 * day));
-  await addFile(p.id, james.id, jlogo.id, "carter-logo-white.pdf", "Logo (sample) - Carter Plumbing, white", new Date(now - 8 * day));
+  const jw2 = james.items.find((i) => i.label === "W-2")!;
+  const jdiv = james.items.find((i) => i.label === "1099-DIV")!;
+  await addFile(p.id, james.id, jw2.id, "IMG_W2_page1.pdf", "W-2 (sample) - Carter, employer 1", new Date(now - 8 * day));
+  await addFile(p.id, james.id, jw2.id, "IMG_W2_page2.pdf", "W-2 (sample) - Carter, employer 2", new Date(now - 8 * day));
+  await addFile(p.id, james.id, jdiv.id, "1099-DIV-Brokerage.pdf", "1099-DIV (sample)", new Date(now - 5 * day));
 
   const appUrl = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
   console.log("\nSeeded Still Need demo data.");
-  console.log(`  Designer login:  ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
-  console.log(`  Rosa's link:     ${appUrl}/c/${token}`);
-  console.log("  (Both clients are on the dashboard; the link is also shown on Rosa's page.)\n");
+  console.log(`  Preparer login:  ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
+  console.log(`  Maria's link:    ${appUrl}/c/${token}`);
+  console.log("  (Both clients are on the dashboard; the link is also shown on Maria's page.)\n");
 }
 
 main()

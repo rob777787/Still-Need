@@ -10,24 +10,23 @@ export default function Privacy() {
       <h1>Privacy policy</h1>
       <p className="muted">Last updated {LEGAL.updated}</p>
       <p>
-        Still Need is run by {LEGAL.name} (&quot;we&quot;). Web designers and studios (&quot;you&quot;) use it to collect website content, such as
-        logos, photos and text, from their clients. This page explains what we store, why, who can see it, and how long we keep it. For the technical details, see{" "}
+        Still Need is run by {LEGAL.name} (&quot;we&quot;). Tax preparers (&quot;you&quot;) use it to collect documents from their
+        clients. This page explains what we store, why, who can see it, and how long we keep it. For the technical details, see{" "}
         <Link href="/security">Security and data handling</Link>.
       </p>
 
       <h2>Our role</h2>
       <p>
         For your clients&apos; information, we are your service provider. We store and process it only on your instructions and only to
-        run Still Need for you. Your clients&apos; files and answers belong to you and your clients, not to us.
+        run Still Need for you. Your clients&apos; documents belong to you and your clients, not to us.
       </p>
 
       <h2>What we store</h2>
       <ul>
         <li><b>Your account:</b> your name or practice name, email address, a one-way hash of your password, and your two-step login settings.</li>
-        <li><b>Your clients:</b> the names, email addresses and mobile numbers you enter, the project name and date, and the list of things you ask for.</li>
-        <li><b>Uploaded files:</b> the files your clients upload, with their file names, sizes and upload times.</li>
-        <li><b>Typed answers:</b> the text your clients type on their page, such as About text, prices or opening hours, and when they saved it.</li>
-        <li><b>Activity:</b> sign-ins, links sent, reminders, uploads, answers, file views and downloads, so you can see what happened and when.</li>
+        <li><b>Your clients:</b> the names, email addresses and mobile numbers you enter, the tax year, and the list of documents you ask for.</li>
+        <li><b>Uploaded files:</b> the photos and PDFs your clients upload, with their file names, sizes and upload times.</li>
+        <li><b>Activity:</b> sign-ins, links sent, reminders, uploads, file views and downloads, so you can see what happened and when.</li>
         <li><b>Technical data:</b> IP addresses, used briefly to limit repeated attempts and stop abuse.</li>
         <li><b>Billing:</b> handled by Stripe. We store your Stripe customer ID and subscription status, never your card number.</li>
       </ul>
@@ -36,8 +35,8 @@ export default function Privacy() {
       <p>
         Only to run the service: showing you your clients and files, showing each client their own list, sending the emails you ask
         for and the reminders you turn on, keeping accounts secure, and billing you. We do not sell or rent data, show ads, or share
-        it for marketing. Still Need does not read, analyze or extract information from uploaded files or answers, and we don&apos;t use
-        them to train any AI model.
+        it for marketing. Still Need does not read, analyze or extract information from uploaded documents, and we don&apos;t use them
+        to train any AI model.
       </p>
 
       <h2>Who can see client files</h2>
@@ -52,7 +51,7 @@ export default function Privacy() {
         <li><b>Render</b> (USA): application hosting and database.</li>
         <li><b>Cloudflare R2</b>: private, encrypted storage for uploaded files.</li>
         <li><b>Resend</b> (USA): delivery of the emails Still Need sends.</li>
-        <li><b>Stripe</b> (USA): subscription payments from Still Need customers.</li>
+        <li><b>Stripe</b> (USA): subscription payments for preparers.</li>
       </ul>
       <p>We&apos;ll update this list before we add a provider that handles your clients&apos; information.</p>
 
@@ -73,11 +72,11 @@ export default function Privacy() {
         you what you need to meet your own duties to notify clients and regulators.
       </p>
 
-      <h2>Your responsibilities</h2>
+      <h2>Your responsibilities as a preparer</h2>
       <p>
-        You decide what to collect from your clients, and you remain responsible for your own obligations to them, including having
-        the right to use what they send you. Please don&apos;t ask clients to send passwords, payment card numbers, government ID
-        numbers or other sensitive personal information through Still Need. It isn&apos;t designed for that.
+        You decide what to collect from your clients, and you remain responsible for your own obligations about taxpayer information,
+        including client consent where it applies (for example under Internal Revenue Code section 7216) and your own information
+        security program under the FTC Safeguards Rule.
       </p>
 
       <h2>Requests from you or your clients</h2>
@@ -87,7 +86,7 @@ export default function Privacy() {
       </p>
 
       <h2>Children</h2>
-      <p>Still Need is for businesses and freelancers. Accounts are not for anyone under 18.</p>
+      <p>Still Need is for tax professionals. Accounts are not for anyone under 18.</p>
 
       <h2>Changes</h2>
       <p>If we make a significant change to this policy, we&apos;ll email you before it takes effect.</p>

@@ -1,15 +1,13 @@
 # Still Need
 
-Client content collection for web designers and small studios, sold as a subscription (14-day free trial, then a monthly plan through Stripe).
+Document collection for independent tax preparers, sold as a subscription (14-day free trial, then a monthly plan through Stripe).
 
-Add a client and their project, tick what they still owe you (logo, photos, About text, prices, hours),
-and send one private link. The client opens it on their phone or laptop (no account, no password), uploads
-files for "files" items and types answers for "typed" items. You see what's in, what's missing, and what's
-late against the content date. Reminders go out until the list is done, then stop. The zip download holds
-every file plus all typed answers in one text file.
+A missing-document chaser for a solo tax preparer. Add a client, pick the documents they still owe,
+send one private link. The client opens it on their phone (no account, no password) and takes a photo
+or uploads a PDF for each item. You see what's in, what's missing, and what's overdue. Reminders go out
+until the list is done, then stop.
 
-Still Need doesn't read, analyze or edit what clients send, and it isn't for passwords.
-(It started as a tax-document chaser; the database still has a `taxYear` column that is set automatically and no longer shown.)
+Still Need is not tax software. It doesn't calculate, file, invoice, or read documents.
 
 ## Run it locally (one command)
 
@@ -22,8 +20,8 @@ docker compose up
 Open http://localhost:3000 and log in as **demo@stillneed.local** / **stillneed-demo**.
 The first start installs packages, applies migrations and seeds demo data (a minute or two).
 
-Seed data: one designer (Sam Okafor, Northside Studio) and two clients.
-Rosa Martinez has a live link, a received logo, a typed About text, and two items still missing. James Carter is complete.
+Seed data: one preparer (Dana Reyes, EA) and two clients for the current tax year.
+Maria Lopez has a live link, one received W-2, and two items still missing. James Carter is complete.
 Maria's link is printed in the log and shown on her page.
 
 Email is not sent in development. It's written to the server log and to **Dev inbox** in the top bar,
@@ -54,7 +52,7 @@ PW_CHANNEL=chromium npm run test:e2e
 ```
 
 It drives a desktop preparer and an emulated iPhone through the whole flow and prints PASS/FAIL for each check:
-sign up, add a client, create and email a link, photograph a logo from a phone with no account onto the right row, type an answer,
+sign up, add a client, create and email a link, photograph a W-2 from a phone with no account onto the right row,
 dashboard moves from missing to received, a fake JPEG is rejected by content, refresh shows saved files,
 a reminder is generated for the missing item exactly once (including two concurrent attempts),
 no reminder once the list is complete, a revoked link stops working (page and upload API),

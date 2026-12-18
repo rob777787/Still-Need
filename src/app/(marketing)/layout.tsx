@@ -22,7 +22,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
         <div className="mk-wrap mk-foot-in">
           <div>
             <Logo />
-            <p>Client content collection for web designers and small studios.</p>
+            <p>Document collection for independent tax preparers.</p>
           </div>
           <nav>
             <Link href="/security">Security</Link>
