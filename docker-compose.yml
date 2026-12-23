@@ -1,5 +1,5 @@
 # One command: docker compose up
-# Then open http://localhost:3000 and log in as demo@stillneed.local / stillneed-demo
+# Then open http://localhost:3000 and log in as demo@stillneed.local (contractor) or owner@stillneed.local (the desk). Password: stillneed-demo
 services:
   db:
     image: postgres:16-alpine
@@ -23,6 +23,7 @@ services:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/stillneed
       APP_URL: http://localhost:3000
       APP_SECRET: dev-only-secret-change-me-in-production-0123456789
+      OWNER_EMAIL: owner@stillneed.local
       EMAIL_PROVIDER: log
       STORAGE_DRIVER: local
       STORAGE_DIR: /app/storage

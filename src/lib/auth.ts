@@ -1,7 +1,7 @@
 import "server-only";
 import { hash, verify } from "@node-rs/argon2";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "./db";
 import { randomToken, sha256 } from "./crypto";
@@ -63,7 +63,7 @@ export const currentPreparer = cache(async () => {
     where: { tokenHash: sha256(token) },
     include: {
       preparer: {
-        select: { id: true, email: true, name: true, trialEndsAt: true, subscriptionStatus: true, seasonPaidUntil: true, currentPeriodEnd: true, cancelAtPeriodEnd: true, stripeCustomerId: true, emailVerifiedAt: true, totpEnabledAt: true, retentionMonths: true, notifyUploads: true },
+        select: { id: true, email: true, name: true, company: true, phone: true, city: true, license: true, logoKey: true, subscriptionStatus: true, planPeriodStart: true, currentPeriodEnd: true, cancelAtPeriodEnd: true, stripeCustomerId: true, emailVerifiedAt: true, totpEnabledAt: true },
       },
     },
   });
@@ -75,6 +75,18 @@ export const currentPreparer = cache(async () => {
 export async function requirePreparer() {
   const p = await currentPreparer();
   if (!p) redirect("/login");
+  return p;
+}
+
+/** The desk belongs to one person: the confirmed account whose email is OWNER_EMAIL. */
+export function isOwner(p: { email: string; emailVerifiedAt: Date | null }) {
+  const owner = process.env.OWNER_EMAIL?.trim().toLowerCase();
+  return !!owner && !!p.emailVerifiedAt && p.email === owner;
+}
+
+export async function requireOwner() {
+  const p = await requirePreparer();
+  if (!isOwner(p)) notFound();
   return p;
 }
 

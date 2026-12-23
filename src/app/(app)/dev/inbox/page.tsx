@@ -16,7 +16,7 @@ export default async function DevInbox() {
       <h1>Dev inbox</h1>
       <p className="muted">In development, email is not sent. It is written to the server log and shown here. Only you can see your own account&apos;s emails. This page does not exist in production.</p>
       {emails.length === 0 ? (
-        <div className="card empty"><h2>No emails yet</h2><p>Email a client their link or send a reminder and it shows up here.</p></div>
+        <div className="card empty"><h2>No emails yet</h2><p>Send a job and it shows up here.</p></div>
       ) : (
         emails.map((e) => (
           <div className="card" key={e.id} data-testid="email">

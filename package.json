@@ -10,20 +10,18 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma migrate reset --force",
-    "reminders": "tsx scripts/run-reminders.ts",
     "local": "node scripts/local.mjs",
-    "test:e2e": "tsx scripts/verify.ts",
-    "test:billing": "tsx scripts/verify-billing.ts",
-    "test:bulk": "tsx scripts/verify-bulk.ts"
+    "test:e2e": "tsx scripts/verify.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@aws-sdk/client-s3": "^3.1189.0",
     "@node-rs/argon2": "^2.2.2",
     "@prisma/client": "^6.19.3",
-    "archiver": "^7.0.1",
+    "@react-pdf/renderer": "^4.9.2",
     "next": "^16.5.1",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
@@ -33,7 +31,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/archiver": "^6.0.4",
     "@types/node": "^22.20.8",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",

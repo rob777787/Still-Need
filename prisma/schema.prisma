@@ -31,6 +31,17 @@ model Preparer {
   retentionMonths Int?
   notifyUploads   Boolean   @default(true)
 
+  // What goes at the top of a contractor's proposals.
+  company         String?
+  phone           String?
+  city            String?
+  license         String?   // CSLB license number, digits only
+  logoKey         String?
+  /// Start of the paid month for the ten-a-month plan. Null when not on that plan.
+  planPeriodStart DateTime?
+  jobs            Job[]
+  jobPhotos       JobPhoto[]
+
   backupCodes     BackupCode[]
   loginChallenges LoginChallenge[]
   verifications   EmailVerification[]
@@ -277,4 +288,58 @@ model ActivityEvent {
 
   @@index([preparerId, createdAt])
   @@index([clientId, createdAt])
+}
+
+enum JobStatus {
+  NEW     // waiting on the desk
+  CHANGES // sent back by the contractor with a note
+  READY   // checked and sent to the contractor
+}
+
+enum PaidVia {
+  CARD
+  PLAN
+  DESK // cash, Zelle and so on, marked by the owner
+}
+
+/// One job a contractor sent in, and the proposal made from it.
+model Job {
+  id           String    @id @default(cuid())
+  preparerId   String
+  preparer     Preparer  @relation(fields: [preparerId], references: [id], onDelete: Cascade)
+  status       JobStatus @default(NEW)
+  customerName String
+  address      String
+  notes        String
+  changeNote   String?
+  /// Proposal being worked on at the desk. Only the owner sees it.
+  draft        Json?
+  /// Last checked version. This is the only one a contractor or their customer can open.
+  sent         Json?
+  sentAt       DateTime?
+  paidAt       DateTime?
+  paidVia      PaidVia?
+  shareHash    String?   @unique
+  shareEnc     String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  photos JobPhoto[]
+
+  @@index([preparerId, createdAt])
+  @@index([status, createdAt])
+}
+
+model JobPhoto {
+  id         String   @id @default(cuid())
+  jobId      String
+  job        Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  preparerId String
+  preparer   Preparer @relation(fields: [preparerId], references: [id], onDelete: Cascade)
+  storageKey String   @unique
+  mimeType   String
+  sizeBytes  Int
+  createdAt  DateTime @default(now())
+
+  @@index([jobId])
 }

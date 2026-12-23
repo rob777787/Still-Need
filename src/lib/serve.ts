@@ -1,22 +1,30 @@
 import { storage } from "./storage";
 
-/** Send a stored file. Never executed, never sniffed by the browser, never cached. */
-export async function serveFile(f: { storageKey: string; mimeType: string; originalName: string }, download: boolean) {
+const SAFE = {
+  "Cache-Control": "private, no-store",
+  "X-Content-Type-Options": "nosniff",
+};
+
+/** Send a stored image. Never sniffed by the browser, never cached. */
+export async function serveImage(storageKey: string, mimeType: string) {
   let data: Buffer;
   try {
-    data = await storage().get(f.storageKey);
+    data = await storage().get(storageKey);
   } catch {
     return new Response("File not found", { status: 404 });
   }
-  const name = encodeURIComponent(f.originalName);
+  return new Response(new Uint8Array(data), {
+    headers: { ...SAFE, "Content-Type": mimeType, "Content-Length": String(data.length), "Content-Security-Policy": "default-src 'none'; sandbox" },
+  });
+}
+
+export function servePdf(data: Buffer, name: string, download: boolean) {
   return new Response(new Uint8Array(data), {
     headers: {
-      "Content-Type": f.mimeType,
+      ...SAFE,
+      "Content-Type": "application/pdf",
       "Content-Length": String(data.length),
-      "Content-Disposition": `${download ? "attachment" : "inline"}; filename*=UTF-8''${name}`,
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+      "Content-Disposition": `${download ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(name)}`,
     },
   });
 }

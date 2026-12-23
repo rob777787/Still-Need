@@ -12,7 +12,6 @@ import { currentIp } from "@/lib/request";
 import { randomToken, sha256 } from "@/lib/crypto";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
-import { TRIAL_DAYS } from "@/lib/billing";
 
 export type FormState = { error?: string; notice?: string } | undefined;
 
@@ -25,22 +24,22 @@ export async function signupAction(_: FormState, form: FormData): Promise<FormSt
     return { error: "Too many attempts. Try again later." };
   }
   const parsed = z
-    .object({ name: z.string().trim().min(1, "Enter your name or business name.").max(120), email, password })
-    .safeParse({ name: form.get("name"), email: form.get("email"), password: form.get("password") });
+    .object({ name: z.string().trim().min(1, "Enter your name.").max(120), company: z.string().trim().min(1, "Enter your company name.").max(80), email, password })
+    .safeParse({ name: form.get("name"), company: form.get("company"), email: form.get("email"), password: form.get("password") });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const exists = await db.preparer.findUnique({ where: { email: parsed.data.email } });
   if (exists) return { error: "An account with that email already exists. Try logging in." };
   const preparer = await db.preparer.create({
     data: {
       name: parsed.data.name,
+      company: parsed.data.company,
       email: parsed.data.email,
       passwordHash: await hashPassword(parsed.data.password),
-      trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 86400_000),
     },
   });
   await sendVerificationEmail(preparer.id, preparer.email);
   await startSession(preparer.id);
-  redirect("/dashboard");
+  redirect("/jobs/new");
 }
 
 export async function loginAction(_: FormState, form: FormData): Promise<FormState> {

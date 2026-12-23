@@ -1,7 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { changePasswordAction, deleteAccountAction, disableTwoStepAction, enableTwoStepAction, preferencesAction, updateProfileAction, type SettingsState } from "@/app/actions/settings";
+import { useRouter } from "next/navigation";
+import { sendImage, shrink } from "@/app/components/shrink";
+import { changePasswordAction, deleteAccountAction, disableTwoStepAction, enableTwoStepAction, updateCompanyAction, updateProfileAction, type SettingsState } from "@/app/actions/settings";
 
 function Msg({ s }: { s: SettingsState }) {
   if (s?.error) return <div className="error" role="alert">{s.error}</div>;
@@ -16,9 +18,8 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
     <form action={action}>
       <Msg s={state} />
       <div className="field">
-        <label htmlFor="name">Name or practice name</label>
+        <label htmlFor="name">Your name</label>
         <input id="name" name="name" type="text" defaultValue={name} required />
-        <div className="hint">Clients see this on their upload page and in emails.</div>
       </div>
       <div className="field">
         <label htmlFor="email">Email</label>
@@ -30,8 +31,49 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
           <input id="pw-email" name="password" type="password" autoComplete="current-password" required />
         </div>
       )}
-      <button className="btn small" disabled={pending}>Save profile</button>
+      <button className="btn small" disabled={pending}>Save login details</button>
     </form>
+  );
+}
+
+export function CompanyForm({ company, phone, city, license }: { company: string; phone: string; city: string; license: string }) {
+  const [state, action, pending] = useActionState(updateCompanyAction, undefined);
+  return (
+    <form action={action}>
+      <Msg s={state} />
+      <div className="field"><label htmlFor="company">Company name</label><input id="company" name="company" type="text" defaultValue={company} required /></div>
+      <div className="grid2">
+        <div className="field"><label htmlFor="phone">Phone</label><input id="phone" name="phone" type="tel" defaultValue={phone} autoComplete="tel" /></div>
+        <div className="field"><label htmlFor="city">City</label><input id="city" name="city" type="text" defaultValue={city} placeholder="Los Angeles, CA" /></div>
+      </div>
+      <div className="field">
+        <label htmlFor="license">CSLB license number</label>
+        <input id="license" name="license" type="text" inputMode="numeric" defaultValue={license} />
+        <div className="hint">We need this before we can send a proposal for $1,000 or more.</div>
+      </div>
+      <button className="btn" disabled={pending}>Save company details</button>
+    </form>
+  );
+}
+
+export function LogoForm({ hasLogo }: { hasLogo: boolean }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function pick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBusy(true);
+    setError(await shrink(file, 700, "image/png").then((b) => sendImage("/api/logo", b)).catch(() => "That file isn't a picture we can read. Use a JPEG or PNG."));
+    setBusy(false);
+    router.refresh();
+  }
+  return (
+    <>
+      {error && <div className="error" role="alert">{error}</div>}
+      <label className="btn secondary filebtn">{busy ? "Uploading…" : hasLogo ? "Change logo" : "Add your logo"}<input type="file" accept="image/jpeg,image/png" onChange={pick} disabled={busy} /></label>
+    </>
   );
 }
 
@@ -73,7 +115,7 @@ export function EnableTwoStepForm() {
       <div>
         <div className="notice">Two-step login is on.</div>
         <p><b>Save these backup codes now.</b> Each one works once if you lose your phone. They won&apos;t be shown again.</p>
-        <pre data-testid="backup-codes" style={{ background: "var(--soft)", padding: 12, borderRadius: 8, columns: 2, fontSize: "1rem" }}>{state.codes.join("\n")}</pre>
+        <pre data-testid="backup-codes" style={{ background: "var(--bg)", padding: 12, borderRadius: 8, columns: 2, fontSize: "1rem" }}>{state.codes.join("\n")}</pre>
         <a className="btn" href="/settings">Done</a>
       </div>
     );
@@ -101,30 +143,5 @@ export function DisableTwoStepForm() {
         <button className="btn danger small" disabled={pending}>Turn off</button>
       </form>
     </details>
-  );
-}
-
-export function PreferencesForm({ notifyUploads, retentionMonths }: { notifyUploads: boolean; retentionMonths: number | null }) {
-  const [state, action, pending] = useActionState(preferencesAction, undefined);
-  return (
-    <form action={action}>
-      <Msg s={state} />
-      <label style={{ fontWeight: 400, display: "flex", gap: 8, alignItems: "center" }}>
-        <input type="checkbox" name="notifyUploads" defaultChecked={notifyUploads} /> Email me when a client uploads (at most once every 30 minutes per client) and when a list is complete
-      </label>
-      <div className="field" style={{ marginTop: 14 }}>
-        <label htmlFor="retention">Delete uploaded files automatically</label>
-        <select id="retention" name="retention" defaultValue={retentionMonths ? String(retentionMonths) : ""} style={{ maxWidth: 360 }}>
-          <option value="">Never (keep until I delete them)</option>
-          <option value="6">6 months after I archive the client</option>
-          <option value="12">12 months after I archive the client</option>
-          <option value="24">24 months after I archive the client</option>
-          <option value="36">36 months after I archive the client</option>
-          <option value="60">60 months after I archive the client</option>
-        </select>
-        <div className="hint">Keeping fewer old documents means less to lose. Download what you need before archiving. The client record and activity history stay.</div>
-      </div>
-      <button className="btn small" disabled={pending}>Save</button>
-    </form>
   );
 }

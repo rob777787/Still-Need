@@ -1,11 +1,12 @@
 import Link from "next/link";
 
-/** A file folder with a check on its front: the folder is done. */
-export function LogoMark({ size = 24 }: { size?: number }) {
+/** A proposal page with its blue band. */
+export function LogoMark({ light }: { light?: boolean }) {
   return (
-    <svg viewBox="0 0 28 24" width={size} height={(size * 24) / 28} aria-hidden focusable="false">
-      <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3h6.2l2.6 3H23.5A2.5 2.5 0 0 1 26 8.5v11a2.5 2.5 0 0 1-2.5 2.5h-19A2.5 2.5 0 0 1 2 19.5z" fill="var(--manila)" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-      <path d="M8.5 14l3.6 3.6L19.5 10" fill="none" stroke="var(--stamp)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    <svg viewBox="0 0 22 28" width={21} height={27} aria-hidden focusable="false">
+      <rect x="1" y="1" width="20" height="26" rx="2" fill="#fff" stroke={light ? "#fff" : "#10202e"} strokeWidth="2" />
+      <path d="M1 7h20v7H1z" fill={light ? "#10202e" : "#1b62a8"} />
+      <path d="M5 18.5h12M5 22.5h8" stroke="#10202e" strokeWidth="2" />
     </svg>
   );
 }
@@ -13,23 +14,8 @@ export function LogoMark({ size = 24 }: { size?: number }) {
 export function Logo({ href = "/", light = false }: { href?: string; light?: boolean }) {
   return (
     <Link href={href} className={`logo${light ? " light" : ""}`} aria-label="Still Need home">
-      <LogoMark />
+      <LogoMark light={light} />
       <span>Still Need</span>
     </Link>
   );
-}
-
-/** The rubber stamp a document gets when it comes in. */
-export function Stamp({ date, label = "Received", big = false }: { date?: string; label?: string; big?: boolean }) {
-  return (
-    <span className={`stamp${big ? " big" : ""}`} aria-label={date ? `${label} ${date}` : label}>
-      <span className="stamp-word">{label}</span>
-      {date && <span className="stamp-date">{date}</span>}
-    </span>
-  );
-}
-
-export function stampDate(d: Date | null | undefined): string | undefined {
-  if (!d) return undefined;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }).toUpperCase();
 }
