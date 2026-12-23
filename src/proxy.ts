@@ -16,7 +16,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // The upload route is left out so its body streams straight to the handler,
-  // which refuses plain HTTP itself (see requireHttps).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/c/).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

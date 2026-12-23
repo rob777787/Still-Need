@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { endOtherSessions, endSession, hashPassword, requirePreparer, verifyPassword } from "@/lib/auth";
-import { accessFor, billingEnabled, seasonEnd, seasonOnSale, stripe } from "@/lib/billing";
+import { cardsEnabled, onPlan, PLAN_CENTS, stripe } from "@/lib/billing";
+import { stripeCustomer } from "@/lib/customer";
 import { env } from "@/lib/env";
 import { storage } from "@/lib/storage";
 import { rateLimit, limits } from "@/lib/ratelimit";
@@ -28,7 +29,7 @@ export async function updateProfileAction(_: SettingsState, form: FormData): Pro
   const p = await requirePreparer();
   const parsed = z
     .object({
-      name: z.string().trim().min(1, "Enter your name or practice name.").max(120),
+      name: z.string().trim().min(1, "Enter your name.").max(120),
       email: z.string().trim().toLowerCase().email("Enter a valid email address.").max(254),
     })
     .safeParse({ name: form.get("name"), email: form.get("email") });
@@ -61,52 +62,44 @@ export async function changePasswordAction(_: SettingsState, form: FormData): Pr
   return { notice: "Password changed. Any other devices were signed out." };
 }
 
-export async function startCheckoutAction() {
+const optional = (max: number) => z.string().trim().max(max).transform((v) => v || null);
+
+/** The details printed at the top of every proposal. */
+export async function updateCompanyAction(_: SettingsState, form: FormData): Promise<SettingsState> {
   const p = await requirePreparer();
-  if (!billingEnabled()) redirect("/settings");
-  const price = process.env.STRIPE_PRICE_ID;
-  if (!price) throw new Error("STRIPE_PRICE_ID is not set");
-  let customer = p.stripeCustomerId;
-  if (!customer) {
-    const c = await stripe().customers.create({ email: p.email, name: p.name, metadata: { preparerId: p.id } });
-    customer = c.id;
-    await db.preparer.update({ where: { id: p.id }, data: { stripeCustomerId: customer } });
-  }
-  const session = await stripe().checkout.sessions.create({
-    mode: "subscription",
-    customer,
-    client_reference_id: p.id,
-    line_items: [{ price, quantity: 1 }],
-    allow_promotion_codes: true,
-    success_url: `${env.appUrl()}/settings?billing=success`,
-    cancel_url: `${env.appUrl()}/settings`,
-  });
-  redirect(session.url!);
+  const parsed = z
+    .object({
+      company: z.string().trim().min(1, "Enter your company name.").max(80),
+      phone: optional(30),
+      city: optional(60),
+      license: z.string().trim().transform((v) => v.replace(/\D/g, "") || null).refine((v) => !v || (v.length >= 5 && v.length <= 8), "Check the license number. CSLB numbers are 5 to 8 digits."),
+    })
+    .safeParse({ company: form.get("company"), phone: form.get("phone") ?? "", city: form.get("city") ?? "", license: form.get("license") ?? "" });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  await db.preparer.update({ where: { id: p.id }, data: parsed.data });
+  revalidatePath("/", "layout");
+  return { notice: "Saved." };
 }
 
-/** One payment that covers the rest of the tax season. Doesn't renew. */
-export async function startSeasonCheckoutAction() {
+export async function removeLogoAction() {
   const p = await requirePreparer();
-  const price = process.env.STRIPE_SEASON_PRICE_ID;
-  if (!seasonOnSale() || !price) redirect("/settings");
-  const access = accessFor(p);
-  if (access.kind === "subscribed") redirect("/settings"); // already paying monthly
-  const until = seasonEnd();
-  let customer = p.stripeCustomerId;
-  if (!customer) {
-    const c = await stripe().customers.create({ email: p.email, name: p.name, metadata: { preparerId: p.id } });
-    customer = c.id;
-    await db.preparer.update({ where: { id: p.id }, data: { stripeCustomerId: customer } });
+  if (p.logoKey) {
+    await db.preparer.update({ where: { id: p.id }, data: { logoKey: null } });
+    await storage().remove(p.logoKey);
   }
+  revalidatePath("/settings");
+}
+
+export async function startPlanAction() {
+  const p = await requirePreparer();
+  if (!cardsEnabled() || onPlan(p)) redirect("/settings");
   const session = await stripe().checkout.sessions.create({
-    mode: "payment",
-    customer,
+    mode: "subscription",
+    customer: await stripeCustomer(p),
     client_reference_id: p.id,
-    line_items: [{ price, quantity: 1 }],
-    metadata: { kind: "season", until: until.toISOString() },
-    invoice_creation: { enabled: true },
-    allow_promotion_codes: true,
-    success_url: `${env.appUrl()}/settings?billing=season`,
+    line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: PLAN_CENTS, recurring: { interval: "month" }, product_data: { name: "Still Need, up to ten proposals a month" } } }],
+    subscription_data: { metadata: { kind: "ten" } },
+    success_url: `${env.appUrl()}/settings?billing=success`,
     cancel_url: `${env.appUrl()}/settings`,
   });
   redirect(session.url!);
@@ -114,18 +107,18 @@ export async function startSeasonCheckoutAction() {
 
 export async function openBillingPortalAction() {
   const p = await requirePreparer();
-  if (!billingEnabled() || !p.stripeCustomerId) redirect("/settings");
+  if (!cardsEnabled() || !p.stripeCustomerId) redirect("/settings");
   const session = await stripe().billingPortal.sessions.create({ customer: p.stripeCustomerId, return_url: `${env.appUrl()}/settings` });
   redirect(session.url);
 }
 
-/** Permanently deletes the account, every client, and every stored file. */
+/** Permanently deletes the account, every job, and every stored file. */
 export async function deleteAccountAction(_: SettingsState, form: FormData): Promise<SettingsState> {
   const p = await requirePreparer();
   if (String(form.get("confirm") ?? "").trim().toLowerCase() !== p.email) return { error: "Type your email address exactly to confirm." };
   if (!(await checkPassword(p.id, form.get("password")))) return { error: "Your password is wrong." };
   const row = await db.preparer.findUniqueOrThrow({ where: { id: p.id } });
-  if (billingEnabled() && row.subscriptionId && row.subscriptionStatus !== "canceled") {
+  if (process.env.STRIPE_SECRET_KEY && row.subscriptionId && row.subscriptionStatus !== "canceled") {
     try {
       await stripe().subscriptions.cancel(row.subscriptionId);
     } catch {
@@ -133,19 +126,12 @@ export async function deleteAccountAction(_: SettingsState, form: FormData): Pro
     }
   }
   const files = await db.storedFile.findMany({ where: { preparerId: p.id }, select: { storageKey: true } });
-  for (const f of files) await storage().remove(f.storageKey);
+  const photos = await db.jobPhoto.findMany({ where: { preparerId: p.id }, select: { storageKey: true } });
+  for (const f of [...files, ...photos]) await storage().remove(f.storageKey);
+  if (row.logoKey) await storage().remove(row.logoKey);
   await db.preparer.delete({ where: { id: p.id } });
   await endSession();
   redirect("/?deleted=1");
-}
-
-export async function preferencesAction(_: SettingsState, form: FormData): Promise<SettingsState> {
-  const p = await requirePreparer();
-  const r = String(form.get("retention") ?? "");
-  const retentionMonths = ["6", "12", "24", "36", "60"].includes(r) ? Number(r) : null;
-  await db.preparer.update({ where: { id: p.id }, data: { notifyUploads: form.get("notifyUploads") === "on", retentionMonths } });
-  revalidatePath("/settings");
-  return { notice: "Saved." };
 }
 
 /** Step 1 of turning on two-step login: make a secret (not active until confirmed with a code). */

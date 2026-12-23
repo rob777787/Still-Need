@@ -6,5 +6,5 @@ export const LEGAL = {
   founder: process.env.FOUNDER_NAME ?? null,
   /** City and state, e.g. "Sacramento, California". */
   city: process.env.LEGAL_CITY ?? null,
-  updated: "December 18, 2026",
+  updated: "December 22, 2026",
 };

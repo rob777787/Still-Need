@@ -10,7 +10,7 @@ export async function sendVerificationEmail(preparerId: string, email: string) {
     to: email,
     preparerId,
     subject: "Confirm your email for Still Need",
-    text: `Confirm this is your email address so Still Need can send links and reminders for you:\n\n${env.appUrl()}/verify-email/${token}\n\nThe link works for 3 days. If you didn't sign up, ignore this email.\n`,
+    text: `Confirm this is your email address so Still Need can tell you when a proposal is ready:\n\n${env.appUrl()}/verify-email/${token}\n\nThe link works for 3 days. If you didn't sign up, ignore this email.\n`,
   });
 }
 

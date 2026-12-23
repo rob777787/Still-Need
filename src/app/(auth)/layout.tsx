@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { currentPreparer } from "@/lib/auth";
-import { Logo, Stamp } from "@/app/components/Logo";
-import { TRIAL_DAYS } from "@/lib/billing";
+import { Logo } from "@/app/components/Logo";
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   if (await currentPreparer()) redirect("/dashboard");
@@ -10,11 +9,10 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
       <aside className="auth-side">
         <Logo light />
         <div>
-          <Stamp big label="Received" />
-          <h2 style={{ marginTop: 28 }}>Stop chasing <span className="nobr">W-2s.</span></h2>
-          <p>Send each client one private link. They photograph what they owe you, and Still Need sends the reminders until every document is in.</p>
+          <h2>You price the job. We write it up.</h2>
+          <p>Send your notes, photos and prices. You get back a one-page proposal to forward to your customer.</p>
         </div>
-        <div className="auth-foot">{TRIAL_DAYS} days free, no card needed. Built for independent tax preparers.</div>
+        <div>$50 a proposal. You only pay when it&apos;s ready.</div>
       </aside>
       <main className="auth-main">
         <div className="auth-card">

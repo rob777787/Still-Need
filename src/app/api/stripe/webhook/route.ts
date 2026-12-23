@@ -1,7 +1,7 @@
 import type Stripe from "stripe";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { billingEnabled, recordSeasonPass, stripe, syncSubscription } from "@/lib/billing";
+import { recordProposalPayment, stripe, syncSubscription } from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 /** Stripe webhook. Verifies the signature on the raw body; each event is handled once. */
 export async function POST(req: Request) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!billingEnabled() || !secret) return new Response("Not found", { status: 404 });
+  if (!process.env.STRIPE_SECRET_KEY || !secret) return new Response("Not found", { status: 404 });
   const sig = req.headers.get("stripe-signature");
   if (!sig) return new Response("Missing signature", { status: 400 });
   const raw = await req.text();
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
             data: { stripeCustomerId: customer },
           });
         }
-        await recordSeasonPass(s);
+        await recordProposalPayment(s);
         if (s.subscription) {
           const subId = typeof s.subscription === "string" ? s.subscription : s.subscription.id;
           await syncSubscription(await stripe().subscriptions.retrieve(subId));
@@ -46,7 +46,7 @@ export async function POST(req: Request) {
         break;
       }
       case "checkout.session.async_payment_succeeded":
-        await recordSeasonPass(event.data.object as Stripe.Checkout.Session);
+        await recordProposalPayment(event.data.object as Stripe.Checkout.Session);
         break;
       case "customer.subscription.created":
       case "customer.subscription.updated":

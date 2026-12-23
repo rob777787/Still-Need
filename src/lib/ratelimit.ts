@@ -22,6 +22,8 @@ export const limits = {
   login: { limit: 10, window: 15 * 60 },
   signup: { limit: 10, window: 60 * 60 },
   forgot: { limit: 5, window: 60 * 60 },
-  upload: { limit: 60, window: 15 * 60 },
-  uploadPerToken: { limit: 100, window: 60 * 60 },
+  upload: { limit: 120, window: 60 * 60 },
+  job: { limit: 20, window: 60 * 60 },
+  draft: { limit: 40, window: 60 * 60 },
+  share: { limit: 120, window: 15 * 60 },
 };
